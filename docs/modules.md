@@ -21,7 +21,7 @@ modules/sprdims_unified/
 │                                              IMS overlays, enables ours
 ├── post-fs-data.sh                            early: IMS SELinux rules, permissive fallback
 ├── service.sh                                 late: props, network mode, ims_bridged, overlays
-├── sepolicy.rule                              IMS/priv_app/radio rules
+├── sepolicy.rule                              IMS/priv_app/radio rules (incl. priv_app_36)
 ├── system.prop                                VoLTE + modem-stability properties
 └── system/
     ├── system_ext/
@@ -85,6 +85,58 @@ gsm.sys.volte.state = 0,1     (steady across a 60 s sample)
 pidof ims_bridged = 3414
 ```
 
+## SELinux: enforcing, no permissive fallback
+
+The module used to force `permissive` from both `post-fs-data.sh` and `service.sh`.
+It no longer does; the device boots and stays `Enforcing`. Getting there needed four
+things, all found from real denials rather than guesswork:
+
+1. **The app does not run as `priv_app`.** Android creates SDK-specific app domains and
+   this build resolves `com.spreadtrum.ims` to **`priv_app_36`** (`scontext=u:r:priv_app_36:s0:c512,c768`).
+   Every `allow priv_app ...` rule is therefore duplicated for `priv_app_36`; without
+   that, `ServiceManager` denied `find` on `ext_radio_service`, the IMS radio proxy came
+   up empty, and the app crashed in `ImsRadioInterface.canMakeRequest()`.
+2. **The callback direction.** `urild` (domain `rild`) calls *into* the app's binder, so
+   `allow rild priv_app_36 binder { call transfer }` is required as well.
+3. **The property socket.** The app publishes `gsm.sys.volte.state` through
+   `/dev/socket/property_service`, which resolves to `init`'s domain on this GSI:
+   `allow priv_app_36 init unix_stream_socket connectto`.
+4. **No semicolons.** KernelSU parses `sepolicy.rule` in Magisk format. A trailing `;`
+   on an `allow` line makes the policy rebuild fail in a way that breaks
+   `selinux_android_setcontext()`, and zygote then aborts the app with a JNI fatal error.
+   The file must stay semicolon-free.
+
+Verified after a full reboot:
+
+```
+getenforce                        -> Enforcing
+ps -A | grep spreadtrum           -> com.spreadtrum.ims running
+dmesg | grep -c priv_app_36       -> no functional denials
+gsm.sys.volte.state               -> 0,1 (steady over 90 s)
+dumpsys phone | grep MMTEL        -> MMTEL -> com.spreadtrum.ims, isBound=true
+```
+
+## Patched IMS APK
+
+The shipped `com.spreadtrum.ims` (v15, versionCode 35) has a real bug that turns any
+transient IMS-radio hiccup into a dead IMS stack:
+
+```java
+// ImsRadioInterface.canMakeRequest(), error path
+String.format("Unable to complete %s because service %s is not available.", request);
+//             ^ two specifiers                                     ^ one argument
+```
+
+`java.util.MissingFormatArgumentException` kills the process, and ActivityManager then
+defers `ImsAdapterService`'s restart by 30-90 minutes. That is the "temperamental VoLTE"
+behaviour after a reboot.
+
+`modules/patch-ims.sh` fixes it without touching dex offsets: the second `%s` is replaced
+with spaces (identical byte length), the dex `signature`/`checksum` fields are recomputed,
+and the APK is re-signed with the **AOSP test platform key** that the original already
+uses, so its privileged permissions still apply. `modules/build-unified.sh` runs it
+automatically and ships the patched APK.
+
 ## Rollback
 
 Reinstall `modules/UniSoc_GSI_CallFix_v15.6.zip` and a standalone overlay module, or:
@@ -99,8 +151,10 @@ VoLTE stops registering — the two halves are meant to travel together.
 
 ## Notes
 
-* The stock IMS APK is signed with the AOSP test platform key and needs SELinux
-  permissive (or the bundled rules) on GSIs that do not run enforcing vendor policy.
+* The stock IMS APK is signed with the AOSP test platform key; `modules/patch-ims.sh`
+  re-signs the patched build with the same key so permissions are unchanged.
+* SELinux stays enforcing. If a future GSI maps the app to a different per-SDK domain
+  (`priv_app_34`, `priv_app_35`, ...), duplicate the `priv_app_36` rules for it.
 * `pm install` of the overlay APKs fails on this GSI (`INSTALL_FAILED_INTERNAL_ERROR: Not
   allowed to update system package to the same versionCode`) because they are scanned from
   `/system/product/overlay`; install and enable them by rebooting with the module instead.

@@ -28,9 +28,9 @@ elif [ -n "$KSUD" ] && [ -f "$MODDIR/sepolicy.rule" ]; then
     "$KSUD" sepolicy apply "$MODDIR/sepolicy.rule" >/dev/null 2>&1
 fi
 
-# The stock IMS app starts very early. Keep SELinux permissive until the
-# service stage has verified that the rules are in place.
+# SELinux is expected to stay ENFORCING. The rules above are the whole
+# requirement; if a denial appears, add it to sepolicy.rule rather than
+# switching the device to permissive.
 if [ "$(getenforce)" = "Enforcing" ]; then
-    echo 0 > /sys/fs/selinux/enforce 2>/dev/null
-    log_msg "post-fs-data: SELinux set to permissive (compatibility fallback)"
+    log_msg "post-fs-data: SELinux enforcing, IMS rules applied"
 fi

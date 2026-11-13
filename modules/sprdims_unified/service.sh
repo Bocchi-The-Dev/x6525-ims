@@ -120,11 +120,9 @@ fi
 log_msg "Applied: stock Unisoc IMS v15, VoLTE on, LTE mode 9, slots 0+1, RRO overlays enabled"
 
 # ---------------------------------------------------------------------------
-# Compatibility fallback: the upstream project keeps SELinux permissive.
-# The rules above are applied first; this only relaxes enforcement for vendor
-# blobs that still need extra permissions. See README if you want enforcing.
+# SELinux stays enforcing. Anything this module needs is in sepolicy.rule; a
+# denial here means the rule set is incomplete, not that enforcing is wrong.
 # ---------------------------------------------------------------------------
 if [ "$(getenforce)" = "Enforcing" ]; then
-    echo 0 > /sys/fs/selinux/enforce 2>/dev/null
-    log_msg "service: SELinux still enforcing - set to permissive"
+    log_msg "service: SELinux enforcing, IMS rules applied"
 fi

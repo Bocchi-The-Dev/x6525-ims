@@ -15,6 +15,12 @@ cp "$ROOT/overlay/out/sprdims-framework.apk" \
 cp "$ROOT/overlay/out/sprdims-telephony.apk" \
    "$SRC/system/product/overlay/org.buffy.treble.overlay.sprdims.telephony.apk"
 
+# Use the format-string-patched IMS APK (see modules/patch-ims.sh).
+if [ -f "$ROOT/ims.apk" ]; then
+    sh "$HERE/patch-ims.sh" "$ROOT/ims.apk" "$OUT/ims-patched.apk" >/dev/null
+    cp "$OUT/ims-patched.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
+fi
+
 rm -f "$ZIP"
 ( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' )
 echo "built $ZIP"

@@ -92,7 +92,7 @@ mark to steer IKE/ESP/SIP/RTP between Wi-Fi and the modem's internal network.
 | [`docs/device-stack.md`](docs/device-stack.md) | **Pulled from the device.** Inventory of the six IMS APKs, decompiled class counts, service/owner map, IMS property snapshot, and evidence of which files were pushed. |
 | [docs/vowifi.md](docs/vowifi.md) | Why Wi-Fi calling cannot register on this build: the missing SRMI HAL. |
 | [docs/overlay.md](docs/overlay.md) | The RRO overlays that bind the Unisoc stack and enable the VoLTE gates, and their on-device verification. |
-| [docs/modules.md](docs/modules.md) | The merged KernelSU/Magisk module `sprdims_unified`: CallFix payload + bundled overlays, build, install, verify, rollback. |
+| [docs/modules.md](docs/modules.md) | The merged KernelSU/Magisk module `sprdims_unified`: CallFix payload + bundled overlays, the enforcing-SELinux rule set, the patched IMS APK, build, install, verify, rollback. |
 
 ## Recovered artifacts
 
