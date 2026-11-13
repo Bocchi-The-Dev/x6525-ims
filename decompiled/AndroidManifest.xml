@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:versionCode="35"
+    android:versionName="15"
+    android:compileSdkVersion="35"
+    android:compileSdkVersionCodename="15"
+    coreApp="true"
+    package="com.spreadtrum.ims"
+    platformBuildVersionCode="35"
+    platformBuildVersionName="15">
+    <uses-sdk
+        android:minSdkVersion="35"
+        android:targetSdkVersion="35"/>
+    <protected-broadcast android:name="com.spreadtrum.ims.VOLTE_REGISTED"/>
+    <protected-broadcast android:name="com.spreadtrum.ims.acs.AcsController.ACTION_RETRY"/>
+    <protected-broadcast android:name="com.android.ims.IMS_SERVICE_UP"/>
+    <permission
+        android:name="com.spreadtrum.ims.permisson.IMS_COMMON"
+        android:protectionLevel="system|signature"/>
+    <permission
+        android:name="com.newcall.permission.BIND_DC_SERVICE"
+        android:protectionLevel="system|signature"/>
+    <uses-permission android:name="android.permission.BROADCAST_STICKY"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="com.spreadtrum.vowifi.permission.ACCESS_CONFIGURATION"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.UPDATE_DEVICE_STATS"/>
+    <uses-permission android:name="android.permission.DEVICE_POWER"/>
+    <uses-permission android:name="android.permission.MODIFY_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PRECISE_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.CONTROL_INCALL_EXPERIENCE"/>
+    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    <uses-permission android:name="com.spreadtrum.ims.permisson.IMS_COMMON"/>
+    <uses-permission android:name="com.spreadtrum.ims.permisson.SRMI_COMMON"/>
+    <uses-permission android:name="unisoc.permission.SELF_REGISTER"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.BROADCAST_PACKAGE_REMOVED"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.NETWORK_SETTINGS"/>
+    <application
+        android:name="ImsApp"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true"
+        android:usesNonSdkApi="true">
+        <service
+            android:name="com.spreadtrum.ims.ImsAdapterService"
+            android:permission="android.permission.BIND_IMS_SERVICE"
+            android:enabled="true"
+            android:exported="true">
+            <meta-data
+                android:name="android.telephony.ims.MMTEL_FEATURE"
+                android:value="true"/>
+            <meta-data
+                android:name="android.telephony.ims.EMERGENCY_MMTEL_FEATURE"
+                android:value="true"/>
+            <intent-filter>
+                <action android:name="android.telephony.ims.ImsService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.IwlanNetworkService"
+            android:permission="android.permission.BIND_TELEPHONY_NETWORK_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.telephony.NetworkService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.IwlanQualifiedNetworksService"
+            android:permission="android.permission.BIND_TELEPHONY_DATA_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.telephony.data.QualifiedNetworksService"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.telephony.data.QualifiedNetworksService"/>
+                <category android:name="com.unisoc.ims.tests"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.IwlanDataService"
+            android:permission="android.permission.BIND_TELEPHONY_DATA_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.telephony.data.DataService"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.telephony.data.DataService"/>
+                <category android:name="com.unisoc.ims.tests"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.gba.UnisocGbaService"
+            android:permission="android.permission.BIND_GBA_SERVICE"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.telephony.gba.GbaService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.n3am.vowifi.WFCStateMonitorService"
+            android:exported="false"/>
+        <service
+            android:name="com.spreadtrum.ims.n3am.vowifi.PhoneStateMonitor"
+            android:exported="false"/>
+        <service
+            android:name="com.spreadtrum.ims.n3am.vowifi.RequestResolver"
+            android:exported="false"/>
+        <service
+            android:name="com.spreadtrum.ims.n3am.vowifi.VideoStateNotifyService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.android.ims.internal.IN3AMVideoStateNoitfy"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.datachannel.ImsDataChannelService"
+            android:permission="com.newcall.permission.BIND_DC_SERVICE"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.newcalllib.datachannel.V1_0.ImsDataChannelService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.spreadtrum.ims.datachannel.ImsCallParameterService"
+            android:permission="com.spreadtrum.ims.permisson.IMS_COMMON"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.unisoc.ims.ImsCallParameterService"/>
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,25 @@
+Recovered symbol table (.gnu_debugdata, 25 symbols)
+
+0x2000     20  _start
+0x2020     64  _start_main
+0x2060    392  main
+0x21f0    196  write_val2file
+0x22c0    184  nlsock_init
+0x2380    608  process_request
+0x25e0    424  set_call_state
+0x2790    252  modify_tuple
+0x2890    212  reset_tuple
+0x2970    380  enable_vrt
+0x2af0    452  send_mac
+0x2cc0    288  set_lowpower_st
+0x2de0    244  modify_spi
+0x2ee0    392  enable_mark
+0x3070    512  rtnetlink_down
+0x3270    300  disable_dev_feature
+0x33a0     96  set_vowifi_in_mark
+0x3400    164  snprintf (inlined, C++)
+0x34b0    104  logging_in_pkts
+0x3520    228  exec_cmd
+0x3610    464  ip_route_modify
+0x37e0    444  attach_virtual_rt
+0x39a0    424  ip_rule_modify
