@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sharedUserId="android.uid.system"
+    android:versionCode="37"
+    android:versionName="17"
+    android:compileSdkVersion="37"
+    android:compileSdkVersionCodename="17"
+    coreApp="true"
+    package="com.google.android.iwlan"
+    platformBuildVersionCode="37"
+    platformBuildVersionName="17">
+    <uses-sdk
+        android:minSdkVersion="37"
+        android:targetSdkVersion="37"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.MANAGE_IPSEC_TUNNELS"/>
+    <uses-permission android:name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <permission
+        android:label="Permission to restart Iwlan"
+        android:name="android.iwlan.permission.RESTART_IWLAN"
+        android:protectionLevel="system|signature"/>
+    <application
+        android:extractNativeLibs="true"
+        android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true"
+        android:usesNonSdkApi="true">
+        <service
+            android:name="com.google.android.iwlan.IwlanDataService"
+            android:permission="android.permission.BIND_TELEPHONY_DATA_SERVICE"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telephony.data.DataService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name="com.google.android.iwlan.IwlanNetworkService"
+            android:permission="android.permission.BIND_TELEPHONY_NETWORK_SERVICE"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telephony.NetworkService"/>
+            </intent-filter>
+        </service>
+        <provider
+            android:name="com.google.android.iwlan.IwlanSilentRestart"
+            android:exported="true"
+            android:authorities="com.google.android.iwlan.iwlansilentrestart"/>
+    </application>
+</manifest>

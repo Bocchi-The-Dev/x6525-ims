@@ -1,0 +1,62 @@
+Manifest-Version: 1.0
+
+Name: AndroidManifest.xml
+SHA-256-Digest: Xu+j/mdedhwlbQohSvKRU6SdRm3F5DEbPqTwWSOU5Vc=
+
+Name: assets/pause_images/pause_img_cif_l.jpg
+SHA-256-Digest: RL5z94hSgdJTj5IhWuFJruwdUSUFExpduSpjLK8dJMI=
+
+Name: assets/pause_images/pause_img_cif_p.jpg
+SHA-256-Digest: EPvD18aBUId74dlAAxq8QBYWuqEMVG6QtLutiAHsYfI=
+
+Name: assets/pause_images/pause_img_fhd_l.jpg
+SHA-256-Digest: uL0AvFBxixN2ocVGLuTjvokmchJodnDDptWLB0b2wSc=
+
+Name: assets/pause_images/pause_img_fhd_p.jpg
+SHA-256-Digest: Az6zDOb4xWZ3WNI5W41bItawi8xXANq9ycw3ijP9nRQ=
+
+Name: assets/pause_images/pause_img_hd_l.jpg
+SHA-256-Digest: DyV3aaKLoe6/4BinSSncD0MopTciWSjCCcaNuPfnglw=
+
+Name: assets/pause_images/pause_img_hd_p.jpg
+SHA-256-Digest: HO8SBZtV1eOrE+OuO6EOe4OhBLJiYjkKrCZbyV7EHeI=
+
+Name: assets/pause_images/pause_img_qcif_l.jpg
+SHA-256-Digest: QTAi4bX7LYB9JPIxurU6JlzVKewe/4kQwReFCKRHXkM=
+
+Name: assets/pause_images/pause_img_qcif_p.jpg
+SHA-256-Digest: 4m7KvwTwfabjpOmJSQZ8qY7dnczAO8FU4t8kRXuwwI8=
+
+Name: assets/pause_images/pause_img_qvga_l.jpg
+SHA-256-Digest: Rw37k4D6tEhL6gH/tcg7N1Yyp98eBwlcLXXEL/fWWUc=
+
+Name: assets/pause_images/pause_img_qvga_p.jpg
+SHA-256-Digest: +iCXdrDcdHkbMJ2X5IxKBRTJlNGbN04t4hLxfvpkzxU=
+
+Name: assets/pause_images/pause_img_sif_l.jpg
+SHA-256-Digest: UpOQhhqS48lBakXo16qP4HkrTltACRKr8C0a11V71/Y=
+
+Name: assets/pause_images/pause_img_sif_p.jpg
+SHA-256-Digest: C6c7tEOj/nmsO44RkX7lMmU4Y2PV+cP9WVPSUUSKp4o=
+
+Name: assets/pause_images/pause_img_sqcif_l.jpg
+SHA-256-Digest: RSW3VE7g+hzaln+AdJCwU/GVo3e7Oca8r8vV1uQhGE4=
+
+Name: assets/pause_images/pause_img_sqcif_p.jpg
+SHA-256-Digest: 0JTfv0ozrL+B2rbMCd4BAE0EFNWCTpm+3KFhZ9F9F2U=
+
+Name: assets/pause_images/pause_img_vga_l.jpg
+SHA-256-Digest: wHqNOFQQO0tonKUscuVD6r1rYfQ/8U8H8IZFU7S3m6o=
+
+Name: assets/pause_images/pause_img_vga_p.jpg
+SHA-256-Digest: w3xP5CCtM7OAeGiUbRX4Jz10CM3SseHdDXRbF0nweeM=
+
+Name: classes.dex
+SHA-256-Digest: BDtYNi4H5V0az2JQPaNXp9UZrfz4MrMDnxTfNwm+a80=
+
+Name: res/xml/config_preference.xml
+SHA-256-Digest: ZDulTMGfzvqiRwLmuRxH2oMQYJL5x82I5e3TAkZX6q0=
+
+Name: resources.arsc
+SHA-256-Digest: KXI2ptTVsN2DOf0Ifu1PBq9DBTORj03x3IG4vLv7kGk=
+

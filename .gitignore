@@ -1,0 +1,7 @@
+# Large device blobs are kept on disk but not committed.
+# Every pulled file (including these) is recorded with size + SHA-256 in
+# device-pull/MANIFEST.txt, and its analysis lives in docs/.
+device-pull/**/*.apk
+device-pull/**/*.odex
+device-pull/**/*.vdex
+device-pull/**/libimsstack.so

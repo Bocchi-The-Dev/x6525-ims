@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:androidprv="http://schemas.android.com/apk/prv/res/android" xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sharedUserId="android.uid.phone"
+    android:versionCode="37"
+    android:versionName="17"
+    android:singleUser="true"
+    android:compileSdkVersion="37"
+    android:compileSdkVersionCodename="17"
+    coreApp="true"
+    package="com.android.telephony.imsmedia"
+    platformBuildVersionCode="37"
+    platformBuildVersionName="17">
+    <uses-sdk
+        android:minSdkVersion="37"
+        android:targetSdkVersion="37"/>
+    <permission
+        android:label="Permission to bind to ImsMedia"
+        android:name="com.android.telephony.permission.USE_IMSMEDIA"
+        android:protectionLevel="system|signature"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <application
+        android:name="com.android.telephony.imsmedia.ImsMediaApplication"
+        android:persistent="true"
+        android:extractNativeLibs="true"
+        android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true"
+        android:usesNonSdkApi="true">
+        <service
+            android:name="com.android.telephony.imsmedia.ImsMediaController"
+            android:permission="com.android.telephony.permission.USE_IMSMEDIA"
+            android:enabled="true"
+            android:exported="true"/>
+        <activity
+            android:name="com.android.telephony.imsmedia.config.ConfigPreference"
+            android:exported="true"
+            android:process="com.android.telephony.imsmedia"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="com.android.telephony.imsmedia.PREFERENCE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

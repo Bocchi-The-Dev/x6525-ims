@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="abc_action_bar_home_description">(N)[ÑåVîĝåţé ĥöḿé one two]</string>
+    <string name="abc_action_bar_up_description">(N)[ÑåVîĝåţé ûþ one two]</string>
+    <string name="abc_action_menu_overflow_description">(N)[Ḿöŕé öþţîöñš one two]</string>
+    <string name="abc_action_mode_done">(N)[Ðöñé one]</string>
+    <string name="abc_activity_chooser_view_see_all">(N)[Šéé åļļ one two]</string>
+    <string name="abc_activitychooserview_choose_application">(N)[Çĥööšé åñ åþþ one two]</string>
+    <string name="abc_capital_off">(N)[ÖFF one]</string>
+    <string name="abc_capital_on">(N)[ÖÑ one]</string>
+    <string name="abc_menu_alt_shortcut_label">(N)[Åļţ+ one]</string>
+    <string name="abc_menu_ctrl_shortcut_label">(N)[Çţŕļ+ one]</string>
+    <string name="abc_menu_delete_shortcut_label">(N)[ðéļéţé one two]</string>
+    <string name="abc_menu_enter_shortcut_label">(N)[éñţéŕ one]</string>
+    <string name="abc_menu_function_shortcut_label">(N)[Fûñçţîöñ+ one two]</string>
+    <string name="abc_menu_meta_shortcut_label">(N)[Ḿéţå+ one]</string>
+    <string name="abc_menu_shift_shortcut_label">(N)[Šĥîƒţ+ one two]</string>
+    <string name="abc_menu_space_shortcut_label">(N)[šþåçé one]</string>
+    <string name="abc_menu_sym_shortcut_label">(N)[Šýḿ+ one]</string>
+    <string name="abc_prepend_shortcut_label">(N)[Ḿéñû+ one]</string>
+    <string name="abc_search_hint">(N)[Šéåŕçĥ… one two]</string>
+    <string name="abc_searchview_description_clear">(N)[Çļéåŕ Qûéŕý one two]</string>
+    <string name="abc_searchview_description_query">(N)[Šéåŕçĥ Qûéŕý one two]</string>
+    <string name="abc_searchview_description_search">(N)[Šéåŕçĥ one two]</string>
+    <string name="abc_searchview_description_submit">(N)[Šûɓḿîţ Qûéŕý one two]</string>
+    <string name="abc_searchview_description_voice">(N)[νöîçé šéåŕçĥ one two]</string>
+    <string name="abc_shareactionprovider_share_with">(N)[Šĥåŕé ŵîţĥ one two]</string>
+    <string name="abc_shareactionprovider_share_with_application">(N)[Šĥåŕé ŵîţĥ %s one two]</string>
+    <string name="abc_toolbar_collapse_description">(N)[Çöļļåþšé one two]</string>
+    <string name="app_name">(N)[ÎḿšŠţåçķ one two]</string>
+    <string name="call_notification_answer_action">(N)[Åñšŵéŕ one two]</string>
+    <string name="call_notification_answer_video_action">(N)[νîðéö one]</string>
+    <string name="call_notification_decline_action">(N)[Ðéçļîñé one two]</string>
+    <string name="call_notification_hang_up_action">(N)[Ĥåñĝ Ûþ one two]</string>
+    <string name="call_notification_incoming_text">(N)[Îñçöḿîñĝ çåļļ one two]</string>
+    <string name="call_notification_ongoing_text">(N)[Öñĝöîñĝ çåļļ one two]</string>
+    <string name="call_notification_screening_text">(N)[Šçŕééñîñĝ åñ îñçöḿîñĝ çåļļ one two three four]</string>
+    <string name="label_disabled">(N)[Ðîšåɓļéð one two]</string>
+    <string name="label_enabled">(N)[Éñåɓļéð one two]</string>
+    <string name="search_hint">(N)[Šéåŕçĥ öþţîöñš one two three]</string>
+    <string name="search_menu_title">(N)[Šéåŕçĥ one two]</string>
+    <string name="status_bar_notification_info_overflow">(N)[999+ one]</string>
+    <string name="turning_off_camera_not_supported">(N)[Ţûŕñîñĝ öƒƒ å çåḿéŕå îš ñöţ šûþþöŕţéð. one two three four five]</string>
+</resources>

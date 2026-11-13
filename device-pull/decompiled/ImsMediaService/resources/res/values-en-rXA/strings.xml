@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_mode_audio">[Åûðîö one]</string>
+    <string name="log_mode_audio_summary">[Åûðîö éñçöðîñĝ/ðéçöðîñĝ one two three]</string>
+    <string name="log_mode_jitterbuffer">[Ĵîţţéŕ βûƒƒéŕ one two]</string>
+    <string name="log_mode_jitterbuffer_summary">[Ðé-ĵîţţéŕ ɓûƒƒéŕ öþéŕåţîöñ one two three four]</string>
+    <string name="log_mode_payload">[Ŕţþ Þåýļöåð one two]</string>
+    <string name="log_mode_payload_summary">[Ŕţþ þåýļöåð þåçķéţîžåţîöñ one two three]</string>
+    <string name="log_mode_rtcp">[Ŕţçþ one]</string>
+    <string name="log_mode_rtcp_summary">[Ŕţçþ þåçķéţîžåţîöñ one two three]</string>
+    <string name="log_mode_rtp">[Ŕţþ one]</string>
+    <string name="log_mode_rtp_summary">[Ŕţþ þåçķéţîžåţîöñ one two three]</string>
+    <string name="log_mode_rtpstack">[ŔţþŠţåçķ one two]</string>
+    <string name="log_mode_rtpstack_summary">[ŔţþŠţåçķ öþéŕåţîöñ one two three]</string>
+    <string name="log_mode_socket">[Šöçķéţ one two]</string>
+    <string name="log_mode_socket_summary">[Šöçķéţ öþéŕåţîöñ one two three]</string>
+    <string name="log_mode_text">[Ţéхţ one]</string>
+    <string name="log_mode_text_summary">[Ţéхţ ðåţå ƒŕåḿéš one two three]</string>
+    <string name="log_mode_video">[νîðéö one]</string>
+    <string name="log_mode_video_jitter">[νîðéö Ĵîţţéŕ βûƒƒéŕ one two three]</string>
+    <string name="log_mode_video_jitter_summary">[Ðé-ĵîţţéŕ ɓûƒƒéŕ öþéŕåţîöñ ƒöŕ Vîðéö one two three four five]</string>
+    <string name="log_mode_video_summary">[νîðéö éñçöðîñĝ/ðéçöðîñĝ one two three]</string>
+</resources>

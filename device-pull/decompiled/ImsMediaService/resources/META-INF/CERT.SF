@@ -1,0 +1,65 @@
+Signature-Version: 1.0
+Created-By: 1.0 (Android SignApk)
+SHA-256-Digest-Manifest: BzBeRd4ByQb943pV7+I23tM2Mhgb1A2tfAHKRU1slTM=
+X-Android-APK-Signed: 2, 3
+
+Name: AndroidManifest.xml
+SHA-256-Digest: CkReRo6JiAffgKRYsdhEx3cXwTm4k6Ib1PLkLulxgso=
+
+Name: assets/pause_images/pause_img_cif_l.jpg
+SHA-256-Digest: v+5Vt3s2ku5lDDBjWXruqg0P22a+LzuR/4w9AVcXItw=
+
+Name: assets/pause_images/pause_img_cif_p.jpg
+SHA-256-Digest: Wg7XPsC2jS8yzjVujzJgTaLDMIVoxzh03HW9G5nklZI=
+
+Name: assets/pause_images/pause_img_fhd_l.jpg
+SHA-256-Digest: bVLBCXsAEc1oOAcVncL+Tt4ZK6loAJ3xm6pTnQc4hTg=
+
+Name: assets/pause_images/pause_img_fhd_p.jpg
+SHA-256-Digest: 2TkdA7FdDeiNY/g5VVpYHsRWRfo5FUzDk3lB+ykWL3I=
+
+Name: assets/pause_images/pause_img_hd_l.jpg
+SHA-256-Digest: c8TTu5QYIfHcWL06gLsrkyNFfCvFqRCL2LSB/zn0W8w=
+
+Name: assets/pause_images/pause_img_hd_p.jpg
+SHA-256-Digest: hckbWCC9pXyecXD7fMhkczWpLk3V4T+36Xsp/iIbmPo=
+
+Name: assets/pause_images/pause_img_qcif_l.jpg
+SHA-256-Digest: le7dTOO+siL0z60Jd3yEdYEymJ4CM64ri5yGFYkZ0So=
+
+Name: assets/pause_images/pause_img_qcif_p.jpg
+SHA-256-Digest: bzooD9z2i6apqDeDgWbj8EoKB0J1rltvWxFoda2tVo0=
+
+Name: assets/pause_images/pause_img_qvga_l.jpg
+SHA-256-Digest: FyBwprqT+5WTvkmb6tF+sCefV7lBZErci4usQG1UcW4=
+
+Name: assets/pause_images/pause_img_qvga_p.jpg
+SHA-256-Digest: krkj7c3oGNPO6PpaygAtQAPF2vYuDgjPdg2M5lDr6QM=
+
+Name: assets/pause_images/pause_img_sif_l.jpg
+SHA-256-Digest: SOMkXjg54QUbwcp5xcF6oIabnIyL06RAuwx8lFw28fA=
+
+Name: assets/pause_images/pause_img_sif_p.jpg
+SHA-256-Digest: 0088Lt/pPJXYku2mUp3UL5yrX43NGeVUjtxgxqKa+LA=
+
+Name: assets/pause_images/pause_img_sqcif_l.jpg
+SHA-256-Digest: NgBzuvi3zB4drXSGnCMNWgv+3Cr3fxTd4MMN90j8VU8=
+
+Name: assets/pause_images/pause_img_sqcif_p.jpg
+SHA-256-Digest: 2jHrcXRNaIB8VEi3pzKqfb9UNa4mq/MIgU9ouBYEuAw=
+
+Name: assets/pause_images/pause_img_vga_l.jpg
+SHA-256-Digest: tOzeOpcA5tfmNs08q2TufPZUYGpzd0WaDvOQEdjjAlY=
+
+Name: assets/pause_images/pause_img_vga_p.jpg
+SHA-256-Digest: v2dag1OwI9XU+EUctEJBOZReGL7jO9olNcWKmojgYko=
+
+Name: classes.dex
+SHA-256-Digest: WCKZrHO2+OQitckGiMhEJ+QDy8wxJaPy9DNlb96MUdU=
+
+Name: res/xml/config_preference.xml
+SHA-256-Digest: SO7Her631EXrIs/ib1UGriqJxQOhjfES2eDPon4fXCM=
+
+Name: resources.arsc
+SHA-256-Digest: RV5351iPXAEt51Z8bslT98Y6jQ/LESmodQ+NKeYxKs0=
+

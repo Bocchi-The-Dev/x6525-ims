@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <array name="carrier_config_carrier_id_entry">
+        <item>None</item>
+        <item>T-Mobile</item>
+        <item>AT&amp;T</item>
+        <item>Verizon</item>
+        <item>KT</item>
+        <item>SK-Telecom</item>
+        <item>LGU+</item>
+        <item>Airtel</item>
+        <item>Vodafone-IN</item>
+        <item>Reliance-Jio</item>
+        <item>Docomo</item>
+        <item>KDDI(au)</item>
+        <item>SoftBank</item>
+        <item>Bell</item>
+        <item>Bell-MTS</item>
+        <item>Bell-SKC</item>
+        <item>Rogers</item>
+        <item>Telus</item>
+        <item>Freedom</item>
+        <item>Videotron</item>
+        <item>FirstNet</item>
+    </array>
+    <array name="carrier_config_carrier_id_value">
+        <item>0</item>
+        <item>1</item>
+        <item>1187</item>
+        <item>1839</item>
+        <item>1890</item>
+        <item>1891</item>
+        <item>1892</item>
+        <item>1961</item>
+        <item>1963</item>
+        <item>2018</item>
+        <item>850</item>
+        <item>1581</item>
+        <item>1894</item>
+        <item>576</item>
+        <item>578</item>
+        <item>580</item>
+        <item>1403</item>
+        <item>1404</item>
+        <item>1895</item>
+        <item>2008</item>
+        <item>2119</item>
+    </array>
+    <array name="carrier_config_items">
+        <item />
+    </array>
+    <array name="ims_deregistration_entry">
+        <item>YES</item>
+        <item>NO</item>
+    </array>
+    <array name="two_state_entry">
+        <item>OK</item>
+        <item>Cancel</item>
+    </array>
+    <array name="two_state_value">
+        <item>1</item>
+        <item>0</item>
+    </array>
+    <array name="volte_provisioning_entry">
+        <item>NONE</item>
+        <item>DISABLE</item>
+        <item>ENABLE</item>
+    </array>
+    <array name="volte_provisioning_value">
+        <item>-1</item>
+        <item>0</item>
+        <item>1</item>
+    </array>
+</resources>

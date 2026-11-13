@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="abc_action_bar_home_description">(F)‏‮Navigate‬‏ ‏‮home‬‏</string>
+    <string name="abc_action_bar_up_description">(F)‏‮Navigate‬‏ ‏‮up‬‏</string>
+    <string name="abc_action_menu_overflow_description">(F)‏‮More‬‏ ‏‮options‬‏</string>
+    <string name="abc_action_mode_done">(F)‏‮Done‬‏</string>
+    <string name="abc_activity_chooser_view_see_all">(F)‏‮See‬‏ ‏‮all‬‏</string>
+    <string name="abc_activitychooserview_choose_application">(F)‏‮Choose‬‏ ‏‮an‬‏ ‏‮app‬‏</string>
+    <string name="abc_capital_off">(F)‏‮OFF‬‏</string>
+    <string name="abc_capital_on">(F)‏‮ON‬‏</string>
+    <string name="abc_menu_alt_shortcut_label">(F)‏‮Alt+‬‏</string>
+    <string name="abc_menu_ctrl_shortcut_label">(F)‏‮Ctrl+‬‏</string>
+    <string name="abc_menu_delete_shortcut_label">(F)‏‮delete‬‏</string>
+    <string name="abc_menu_enter_shortcut_label">(F)‏‮enter‬‏</string>
+    <string name="abc_menu_function_shortcut_label">(F)‏‮Function+‬‏</string>
+    <string name="abc_menu_meta_shortcut_label">(F)‏‮Meta+‬‏</string>
+    <string name="abc_menu_shift_shortcut_label">(F)‏‮Shift+‬‏</string>
+    <string name="abc_menu_space_shortcut_label">(F)‏‮space‬‏</string>
+    <string name="abc_menu_sym_shortcut_label">(F)‏‮Sym+‬‏</string>
+    <string name="abc_prepend_shortcut_label">(F)‏‮Menu+‬‏</string>
+    <string name="abc_search_hint">(F)‏‮Search…‬‏</string>
+    <string name="abc_searchview_description_clear">(F)‏‮Clear‬‏ ‏‮query‬‏</string>
+    <string name="abc_searchview_description_query">(F)‏‮Search‬‏ ‏‮query‬‏</string>
+    <string name="abc_searchview_description_search">(F)‏‮Search‬‏</string>
+    <string name="abc_searchview_description_submit">(F)‏‮Submit‬‏ ‏‮query‬‏</string>
+    <string name="abc_searchview_description_voice">(F)‏‮Voice‬‏ ‏‮search‬‏</string>
+    <string name="abc_shareactionprovider_share_with">(F)‏‮Share‬‏ ‏‮with‬‏</string>
+    <string name="abc_shareactionprovider_share_with_application">(F)‏‮Share‬‏ ‏‮with‬‏ %s</string>
+    <string name="abc_toolbar_collapse_description">(F)‏‮Collapse‬‏</string>
+    <string name="app_name">(F)‏‮ImsStack‬‏</string>
+    <string name="call_notification_answer_action">(F)‏‮Answer‬‏</string>
+    <string name="call_notification_answer_video_action">(F)‏‮Video‬‏</string>
+    <string name="call_notification_decline_action">(F)‏‮Decline‬‏</string>
+    <string name="call_notification_hang_up_action">(F)‏‮Hang‬‏ ‏‮Up‬‏</string>
+    <string name="call_notification_incoming_text">(F)‏‮Incoming‬‏ ‏‮call‬‏</string>
+    <string name="call_notification_ongoing_text">(F)‏‮Ongoing‬‏ ‏‮call‬‏</string>
+    <string name="call_notification_screening_text">(F)‏‮Screening‬‏ ‏‮an‬‏ ‏‮incoming‬‏ ‏‮call‬‏</string>
+    <string name="label_disabled">(F)‏‮Disabled‬‏</string>
+    <string name="label_enabled">(F)‏‮Enabled‬‏</string>
+    <string name="search_hint">(F)‏‮Search‬‏ ‏‮options‬‏</string>
+    <string name="search_menu_title">(F)‏‮Search‬‏</string>
+    <string name="status_bar_notification_info_overflow">(F)‏‮999+‬‏</string>
+    <string name="turning_off_camera_not_supported">(F)‏‮Turning‬‏ ‏‮off‬‏ ‏‮a‬‏ ‏‮camera‬‏ ‏‮is‬‏ ‏‮not‬‏ ‏‮supported.‬‏</string>
+</resources>

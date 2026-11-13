@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="ImsConfig Editor"
+    android:key="ims_config_menu">
+    <PreferenceScreen/>
+    <PreferenceScreen/>
+    <PreferenceScreen
+        android:title="CarrierConfig"
+        android:key="carrier_config_menu">
+        <intent android:action="com.android.imsstack.action.CARRIER_CONFIG_MENU"/>
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:title="TestConfig"
+        android:key="test_config_menu">
+        <intent android:action="com.android.imsstack.action.TEST_CONFIG_MENU"/>
+    </PreferenceScreen>
+</PreferenceScreen>

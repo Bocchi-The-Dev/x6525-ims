@@ -88,6 +88,8 @@ mark to steer IKE/ESP/SIP/RTP between Wi-Fi and the modem's internal network.
 | [`docs/architecture.md`](docs/architecture.md) | End-to-end architecture: framework ⇄ vendor boundaries, VoLTE registration/call flow, the VoWiFi (`n3am`/SRMI) control plane, IWLAN PDN handling, data channels, VT, GBA/UT/RCS, system-property reference, deployment checklist for a GSI. |
 | [`docs/class-index.md`](docs/class-index.md) | Every one of the 272 decompiled classes, grouped by package, with line counts and method counts. |
 | [`docs/interfaces.md`](docs/interfaces.md) | The AIDL/HIDL surfaces the APK implements or consumes (descriptors, hashes, version, method counts). |
+| [`docs/vendor-hals.md`](docs/vendor-hals.md) | **Pulled from the device.** Vendor HAL layer: `IImsRadio` (AIDL v2, `70beebfb…`), its `librilcore.so` implementation (98 methods, RIL request 8000+), `urild`, `libimsbrd`, `libimsstack`, `ims_bridge.ko`. |
+| [`docs/device-stack.md`](docs/device-stack.md) | **Pulled from the device.** Inventory of the six IMS APKs, decompiled class counts, service/owner map, IMS property snapshot, and evidence of which files were pushed. |
 
 ## Recovered artifacts
 
@@ -98,6 +100,25 @@ mark to steer IKE/ESP/SIP/RTP between Wi-Fi and the modem's internal network.
 | `decompiled/RILRequest.uau` | Byte-for-byte copy of the stray debug-info file from the APK. |
 | `decompiled/ims_bridged.disasm.txt` | Annotated AArch64 disassembly, grouped per recovered function. |
 | `decompiled/ims_bridged.symbols.txt` | The 25 symbols recovered from `.gnu_debugdata`. |
+
+## Device pull (Infinix X6525, Android 13)
+
+A second pass pulled the live stack off the handset (`device-pull/`, ~19 MB of
+APKs plus native artifacts):
+
+| Component | Where | Why it matters |
+|-----------|-------|----------------|
+| `com.spreadtrum.ims` | `/system_ext/priv-app/ims/ims.apk` | byte-identical to this repo's `ims.apk` (`0bef8baa…`) — the copy here is the device's |
+| `com.android.imsstack` | `/system_ext/priv-app/ImsStack` | the *new* native IMS core (911 decompiled classes + 12.8 MB `libimsstack.so`) |
+| AIDL radio HAL | `/vendor/lib64/librilcore.so` + `/vendor/bin/hw/urild` | implements `vendor.unisoc.hardware.radio.ims.IImsRadio` (98 methods) |
+| VoWiFi bridge | `/system_ext/bin/ims_bridged`, `libimsbrd.so`, `ims_bridge.ko` | identical daemon to this folder's, plus the kernel module it drives |
+
+There is **no HIDL IMS HAL** on this device — only AIDL — so the HIDL path in
+`ims.apk` (`vendor.sprd.hardware.radio.ims@1.0/1.1`) is dead code there. Details:
+[`docs/vendor-hals.md`](docs/vendor-hals.md).
+
+Large binaries (APKs, OAT, `libimsstack.so`) are kept on disk but not committed;
+`device-pull/MANIFEST.txt` records size and SHA-256 for every pulled file.
 
 ## How this was produced (reproducible)
 

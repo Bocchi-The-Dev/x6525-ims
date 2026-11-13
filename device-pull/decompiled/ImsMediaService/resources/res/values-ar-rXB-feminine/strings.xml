@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_mode_audio">(F)‏‮Audio‬‏</string>
+    <string name="log_mode_audio_summary">(F)‏‮Audio‬‏ ‏‮encoding/decoding‬‏</string>
+    <string name="log_mode_jitterbuffer">(F)‏‮Jitter‬‏ ‏‮Buffer‬‏</string>
+    <string name="log_mode_jitterbuffer_summary">(F)‏‮De-jitter‬‏ ‏‮buffer‬‏ ‏‮operation‬‏</string>
+    <string name="log_mode_payload">(F)‏‮Rtp‬‏ ‏‮Payload‬‏</string>
+    <string name="log_mode_payload_summary">(F)‏‮Rtp‬‏ ‏‮payload‬‏ ‏‮packetization‬‏</string>
+    <string name="log_mode_rtcp">(F)‏‮Rtcp‬‏</string>
+    <string name="log_mode_rtcp_summary">(F)‏‮Rtcp‬‏ ‏‮packetization‬‏</string>
+    <string name="log_mode_rtp">(F)‏‮Rtp‬‏</string>
+    <string name="log_mode_rtp_summary">(F)‏‮Rtp‬‏ ‏‮packetization‬‏</string>
+    <string name="log_mode_rtpstack">(F)‏‮RtpStack‬‏</string>
+    <string name="log_mode_rtpstack_summary">(F)‏‮RtpStack‬‏ ‏‮operation‬‏</string>
+    <string name="log_mode_socket">(F)‏‮Socket‬‏</string>
+    <string name="log_mode_socket_summary">(F)‏‮Socket‬‏ ‏‮operation‬‏</string>
+    <string name="log_mode_text">(F)‏‮Text‬‏</string>
+    <string name="log_mode_text_summary">(F)‏‮Text‬‏ ‏‮data‬‏ ‏‮frames‬‏</string>
+    <string name="log_mode_video">(F)‏‮Video‬‏</string>
+    <string name="log_mode_video_jitter">(F)‏‮Video‬‏ ‏‮Jitter‬‏ ‏‮Buffer‬‏</string>
+    <string name="log_mode_video_jitter_summary">(F)‏‮De-jitter‬‏ ‏‮buffer‬‏ ‏‮operation‬‏ ‏‮for‬‏ ‏‮video‬‏</string>
+    <string name="log_mode_video_summary">(F)‏‮Video‬‏ ‏‮encoding/decoding‬‏</string>
+</resources>

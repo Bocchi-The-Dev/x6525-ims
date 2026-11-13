@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:process="com.android.imsstack"
+    android:versionCode="10000"
+    android:versionName="1.00.00"
+    android:compileSdkVersion="37"
+    android:compileSdkVersionCodename="17"
+    coreApp="true"
+    package="com.android.imsstack"
+    platformBuildVersionCode="37"
+    platformBuildVersionName="17">
+    <uses-sdk
+        android:minSdkVersion="37"
+        android:targetSdkVersion="37"/>
+    <permission
+        android:name="com.android.imsstack.permission.IMS"
+        android:protectionLevel="signatureOrSystem"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_SURFACE_FLINGER"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS"/>
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS"/>
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS"/>
+    <uses-permission android:name="android.permission.LOCATION_BYPASS"/>
+    <uses-permission android:name="android.permission.MANAGE_USERS"/>
+    <uses-permission android:name="android.permission.MODIFY_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.READ_ACTIVE_EMERGENCY_SESSION"/>
+    <uses-permission android:name="android.permission.READ_BASIC_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PRECISE_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.RECEIVE_STK_COMMANDS"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="com.android.telephony.permission.USE_IMSMEDIA"/>
+    <permission
+        android:name="com.android.imsstack.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        android:protectionLevel="signature"/>
+    <uses-permission android:name="com.android.imsstack.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+    <application
+        android:label="@string/app_name"
+        android:name="com.android.imsstack.ImsStackApp"
+        android:allowClearUserData="false"
+        android:persistent="true"
+        android:enabled="false"
+        android:process="com.android.imsstack"
+        android:extractNativeLibs="true"
+        android:usesCleartextTraffic="true"
+        android:defaultToDeviceProtectedStorage="true"
+        android:directBootAware="true"
+        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+        android:usesNonSdkApi="true">
+        <activity
+            android:theme="@style/Theme.AppCompat"
+            android:name="com.android.imsstack.test.menu.ImsConfigMenu"
+            android:permission="com.android.imsstack.permission.IMS"
+            android:exported="true"
+            android:process="com.android.imsstack"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="com.android.imsstack.action.IMS_PROVISIONING"/>
+                <action android:name="com.android.imsstack.action.IMS_CONFIG_MENU"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:theme="@style/Theme.AppCompat"
+            android:name="com.android.imsstack.test.menu.CarrierConfigMenu"
+            android:permission="com.android.imsstack.permission.IMS"
+            android:exported="true"
+            android:process="com.android.imsstack"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="com.android.imsstack.action.CARRIER_CONFIG_MENU"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:theme="@style/Theme.AppCompat"
+            android:name="com.android.imsstack.test.menu.TestConfigMenu"
+            android:permission="com.android.imsstack.permission.IMS"
+            android:exported="true"
+            android:process="com.android.imsstack"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="com.android.imsstack.action.TEST_CONFIG_MENU"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:theme="@style/Theme.AppCompat"
+            android:label="Debug Screen"
+            android:name="com.android.imsstack.test.DebugScreen"
+            android:permission="com.android.imsstack.permission.IMS"
+            android:exported="true"
+            android:process="com.android.imsstack"
+            android:resizeableActivity="true">
+            <intent-filter>
+                <action android:name="com.android.imsstack.action.DEBUG_SCREEN"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <service
+            android:name="com.android.imsstack.imsservice.ImsService"
+            android:permission="android.permission.BIND_IMS_SERVICE"
+            android:persistent="true"
+            android:exported="true"
+            android:process="com.android.imsstack"
+            android:singleUser="true">
+            <meta-data
+                android:name="android.telephony.ims.MMTEL_FEATURE"
+                android:value="true"/>
+            <meta-data
+                android:name="android.telephony.ims.EMERGENCY_MMTEL_FEATURE"
+                android:value="true"/>
+            <meta-data
+                android:name="android.telephony.ims.RCS_FEATURE"
+                android:value="true"/>
+            <intent-filter>
+                <action android:name="android.telephony.ims.ImsService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.android.imsstack.enabler.aos.CarrierSignalReceiver"
+            android:exported="true"
+            android:singleUser="true">
+            <intent-filter>
+                <action android:name="android.telephony.action.CARRIER_SIGNAL_PCO_VALUE"/>
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.android.imsstack.core.StkSetupEventReceiver"
+            android:exported="true"
+            android:singleUser="true">
+            <intent-filter>
+                <action android:name="android.telephony.action.STK_SETUP_EVENT_LIST"/>
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:exported="false"
+            android:authorities="com.android.imsstack.androidx-startup">
+            <meta-data
+                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+                android:value="androidx.startup"/>
+        </provider>
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            android:permission="android.permission.DUMP"
+            android:enabled="true"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SKIP_FILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION"/>
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
