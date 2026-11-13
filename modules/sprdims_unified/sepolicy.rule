@@ -1,10 +1,20 @@
-# === IMS Service as priv-app ===
-# Allow system_server to bind to IMS service in the IMS app
+# SELinux rules for the Unisoc IMS stack on a GSI.
+#
+# The IMS app (com.spreadtrum.ims) is a privileged app, but Android assigns it an
+# SDK-specific app domain (priv_app_29 .. priv_app_36 depending on targetSdk and
+# the platform), not plain "priv_app". Rules are therefore emitted for every
+# domain in that range; ksud/KernelSU applies the ones whose types exist and
+# ignores the rest.
+#
+# IMPORTANT: no trailing semicolons. KernelSU parses this in Magisk format and a
+# stray terminator character corrupts its policy rebuild, which then breaks
+# selinux_android_setcontext() and makes zygote abort the app.
+
+# === BASE: plain priv_app (pre-SDK-domain builds) ===
 allow system_server priv_app binder { call transfer }
 allow system_server priv_app fd { use }
 allow system_server priv_app process { getattr }
 
-# Allow IMS app to communicate with radio subsystem for IMS state
 allow priv_app radio binder { call }
 allow priv_app radio fd { use }
 allow priv_app radio process { getattr }
@@ -33,34 +43,171 @@ allow surfaceflinger untrusted_app_32 process { getattr }
 allow system_suspend hal_sensors_default file { read }
 
 # === UNISOC IMS RADIO ACCESS ===
-# Allow priv_app to find the HIDL IImsRadio hwservice (hwservice_manager)
 allow priv_app hal_extRadio_hwservice hwservice_manager { find }
-
-# Allow priv_app to find the AIDL IImsRadio on vndbinder (service_manager)
 allow priv_app ext_radio_service service_manager { find }
-
-# Allow priv_app to find the SRMI service on vndbinder (service_manager)
 allow priv_app default_android_service service_manager { find }
-
-# Allow priv_app to call via binder to radio (urild) for IImsRadio
 allow priv_app radio binder { call transfer }
 allow priv_app rild binder { call transfer }
 
-# === PROPERTY_SERVICE (SystemProperties.set) ===
-# Allow priv_app to set radio.* and vendor.ims* system properties
+# === PROPERTY_SERVICE ===
 allow priv_app radio_prop property_service set
-
-# Allow priv_app to write to the property_service socket (needed for property setting)
 allow priv_app property_socket sock_file { write }
 
 # === APP-TO-APP COMMUNICATION ===
 allow priv_app gmscore_app file { read }
 
+# === RADIO -> IMS APP CALLBACK ===
+allow rild priv_app binder { call transfer }
+allow rild priv_app process { getattr }
 
-# === PER-SDK APP DOMAIN (priv_app_36) ===
-# Android creates sdk-specific app domains (priv_app_33/34/35/36). The
-# Unisoc IMS app resolves to priv_app_36 on this GSI, so every priv_app
-# rule above is duplicated for that domain.
+# === PROPERTY SERVICE SOCKET ===
+allow priv_app init unix_stream_socket connectto
+allow priv_app property_socket unix_stream_socket connectto
+
+# === PER-SDK APP DOMAINS (priv_app_29 .. priv_app_36) ===
+# Generated: every rule above that is scoped to priv_app is repeated per domain.
+
+# ---- priv_app_29 ----
+allow system_server priv_app_29 binder { call transfer }
+allow system_server priv_app_29 fd { use }
+allow system_server priv_app_29 process { getattr }
+allow priv_app_29 radio binder { call }
+allow priv_app_29 radio fd { use }
+allow priv_app_29 radio process { getattr }
+allow priv_app_29 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_29 ext_radio_service service_manager { find }
+allow priv_app_29 default_android_service service_manager { find }
+allow priv_app_29 radio binder { call transfer }
+allow priv_app_29 rild binder { call transfer }
+allow priv_app_29 radio_prop property_service set
+allow priv_app_29 property_socket sock_file { write }
+allow priv_app_29 gmscore_app file { read }
+allow rild priv_app_29 binder { call transfer }
+allow rild priv_app_29 process { getattr }
+allow priv_app_29 init unix_stream_socket connectto
+allow priv_app_29 property_socket unix_stream_socket connectto
+
+# ---- priv_app_30 ----
+allow system_server priv_app_30 binder { call transfer }
+allow system_server priv_app_30 fd { use }
+allow system_server priv_app_30 process { getattr }
+allow priv_app_30 radio binder { call }
+allow priv_app_30 radio fd { use }
+allow priv_app_30 radio process { getattr }
+allow priv_app_30 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_30 ext_radio_service service_manager { find }
+allow priv_app_30 default_android_service service_manager { find }
+allow priv_app_30 radio binder { call transfer }
+allow priv_app_30 rild binder { call transfer }
+allow priv_app_30 radio_prop property_service set
+allow priv_app_30 property_socket sock_file { write }
+allow priv_app_30 gmscore_app file { read }
+allow rild priv_app_30 binder { call transfer }
+allow rild priv_app_30 process { getattr }
+allow priv_app_30 init unix_stream_socket connectto
+allow priv_app_30 property_socket unix_stream_socket connectto
+
+# ---- priv_app_31 ----
+allow system_server priv_app_31 binder { call transfer }
+allow system_server priv_app_31 fd { use }
+allow system_server priv_app_31 process { getattr }
+allow priv_app_31 radio binder { call }
+allow priv_app_31 radio fd { use }
+allow priv_app_31 radio process { getattr }
+allow priv_app_31 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_31 ext_radio_service service_manager { find }
+allow priv_app_31 default_android_service service_manager { find }
+allow priv_app_31 radio binder { call transfer }
+allow priv_app_31 rild binder { call transfer }
+allow priv_app_31 radio_prop property_service set
+allow priv_app_31 property_socket sock_file { write }
+allow priv_app_31 gmscore_app file { read }
+allow rild priv_app_31 binder { call transfer }
+allow rild priv_app_31 process { getattr }
+allow priv_app_31 init unix_stream_socket connectto
+allow priv_app_31 property_socket unix_stream_socket connectto
+
+# ---- priv_app_32 ----
+allow system_server priv_app_32 binder { call transfer }
+allow system_server priv_app_32 fd { use }
+allow system_server priv_app_32 process { getattr }
+allow priv_app_32 radio binder { call }
+allow priv_app_32 radio fd { use }
+allow priv_app_32 radio process { getattr }
+allow priv_app_32 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_32 ext_radio_service service_manager { find }
+allow priv_app_32 default_android_service service_manager { find }
+allow priv_app_32 radio binder { call transfer }
+allow priv_app_32 rild binder { call transfer }
+allow priv_app_32 radio_prop property_service set
+allow priv_app_32 property_socket sock_file { write }
+allow priv_app_32 gmscore_app file { read }
+allow rild priv_app_32 binder { call transfer }
+allow rild priv_app_32 process { getattr }
+allow priv_app_32 init unix_stream_socket connectto
+allow priv_app_32 property_socket unix_stream_socket connectto
+
+# ---- priv_app_33 ----
+allow system_server priv_app_33 binder { call transfer }
+allow system_server priv_app_33 fd { use }
+allow system_server priv_app_33 process { getattr }
+allow priv_app_33 radio binder { call }
+allow priv_app_33 radio fd { use }
+allow priv_app_33 radio process { getattr }
+allow priv_app_33 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_33 ext_radio_service service_manager { find }
+allow priv_app_33 default_android_service service_manager { find }
+allow priv_app_33 radio binder { call transfer }
+allow priv_app_33 rild binder { call transfer }
+allow priv_app_33 radio_prop property_service set
+allow priv_app_33 property_socket sock_file { write }
+allow priv_app_33 gmscore_app file { read }
+allow rild priv_app_33 binder { call transfer }
+allow rild priv_app_33 process { getattr }
+allow priv_app_33 init unix_stream_socket connectto
+allow priv_app_33 property_socket unix_stream_socket connectto
+
+# ---- priv_app_34 ----
+allow system_server priv_app_34 binder { call transfer }
+allow system_server priv_app_34 fd { use }
+allow system_server priv_app_34 process { getattr }
+allow priv_app_34 radio binder { call }
+allow priv_app_34 radio fd { use }
+allow priv_app_34 radio process { getattr }
+allow priv_app_34 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_34 ext_radio_service service_manager { find }
+allow priv_app_34 default_android_service service_manager { find }
+allow priv_app_34 radio binder { call transfer }
+allow priv_app_34 rild binder { call transfer }
+allow priv_app_34 radio_prop property_service set
+allow priv_app_34 property_socket sock_file { write }
+allow priv_app_34 gmscore_app file { read }
+allow rild priv_app_34 binder { call transfer }
+allow rild priv_app_34 process { getattr }
+allow priv_app_34 init unix_stream_socket connectto
+allow priv_app_34 property_socket unix_stream_socket connectto
+
+# ---- priv_app_35 ----
+allow system_server priv_app_35 binder { call transfer }
+allow system_server priv_app_35 fd { use }
+allow system_server priv_app_35 process { getattr }
+allow priv_app_35 radio binder { call }
+allow priv_app_35 radio fd { use }
+allow priv_app_35 radio process { getattr }
+allow priv_app_35 hal_extRadio_hwservice hwservice_manager { find }
+allow priv_app_35 ext_radio_service service_manager { find }
+allow priv_app_35 default_android_service service_manager { find }
+allow priv_app_35 radio binder { call transfer }
+allow priv_app_35 rild binder { call transfer }
+allow priv_app_35 radio_prop property_service set
+allow priv_app_35 property_socket sock_file { write }
+allow priv_app_35 gmscore_app file { read }
+allow rild priv_app_35 binder { call transfer }
+allow rild priv_app_35 process { getattr }
+allow priv_app_35 init unix_stream_socket connectto
+allow priv_app_35 property_socket unix_stream_socket connectto
+
+# ---- priv_app_36 ----
 allow system_server priv_app_36 binder { call transfer }
 allow system_server priv_app_36 fd { use }
 allow system_server priv_app_36 process { getattr }
@@ -75,22 +222,7 @@ allow priv_app_36 rild binder { call transfer }
 allow priv_app_36 radio_prop property_service set
 allow priv_app_36 property_socket sock_file { write }
 allow priv_app_36 gmscore_app file { read }
-
-# === RADIO -> IMS APP CALLBACK ===
-# urild (domain rild) calls back into the IMS app's binder for IMS radio
-# indications and responses. Without this the app's registration state queries
-# fail and it crashes in its own error path.
 allow rild priv_app_36 binder { call transfer }
-allow rild priv_app binder { call transfer }
 allow rild priv_app_36 process { getattr }
-allow rild priv_app process { getattr }
-
-# === PROPERTY SERVICE SOCKET ===
-# The IMS app publishes its state through /dev/socket/property_service
-# (gsm.sys.volte.state etc.). On this GSI the socket resolves to init's domain,
-# so both labels are allowed.
 allow priv_app_36 init unix_stream_socket connectto
 allow priv_app_36 property_socket unix_stream_socket connectto
-allow priv_app init unix_stream_socket connectto
-allow priv_app property_socket unix_stream_socket connectto
-

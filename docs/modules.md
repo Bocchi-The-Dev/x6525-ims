@@ -21,7 +21,7 @@ modules/sprdims_unified/
 │                                              IMS overlays, enables ours
 ├── post-fs-data.sh                            early: IMS SELinux rules, permissive fallback
 ├── service.sh                                 late: props, network mode, ims_bridged, overlays
-├── sepolicy.rule                              IMS/priv_app/radio rules (incl. priv_app_36)
+├── sepolicy.rule                              IMS/priv_app/radio rules (priv_app_29..36)
 ├── system.prop                                VoLTE + modem-stability properties
 └── system/
     ├── system_ext/
@@ -93,11 +93,15 @@ things, all found from real denials rather than guesswork:
 
 1. **The app does not run as `priv_app`.** Android creates SDK-specific app domains and
    this build resolves `com.spreadtrum.ims` to **`priv_app_36`** (`scontext=u:r:priv_app_36:s0:c512,c768`).
-   Every `allow priv_app ...` rule is therefore duplicated for `priv_app_36`; without
-   that, `ServiceManager` denied `find` on `ext_radio_service`, the IMS radio proxy came
-   up empty, and the app crashed in `ImsRadioInterface.canMakeRequest()`.
+   Every `allow priv_app ...` rule is therefore duplicated for **every** domain in the
+   range `priv_app_29` .. `priv_app_36`, so the file works on any GSI/SDK level rather than
+   only this one (KernelSU skips the types a given policy does not define). Without the
+   rule for the domain actually in use, `ServiceManager` denied `find` on
+   `ext_radio_service`, the IMS radio proxy came up empty, and the app crashed in
+   `ImsRadioInterface.canMakeRequest()`.
 2. **The callback direction.** `urild` (domain `rild`) calls *into* the app's binder, so
-   `allow rild priv_app_36 binder { call transfer }` is required as well.
+   `allow rild priv_app_36 binder { call transfer }` is required as well (emitted for every
+   domain in the range).
 3. **The property socket.** The app publishes `gsm.sys.volte.state` through
    `/dev/socket/property_service`, which resolves to `init`'s domain on this GSI:
    `allow priv_app_36 init unix_stream_socket connectto`.
@@ -153,8 +157,8 @@ VoLTE stops registering — the two halves are meant to travel together.
 
 * The stock IMS APK is signed with the AOSP test platform key; `modules/patch-ims.sh`
   re-signs the patched build with the same key so permissions are unchanged.
-* SELinux stays enforcing. If a future GSI maps the app to a different per-SDK domain
-  (`priv_app_34`, `priv_app_35`, ...), duplicate the `priv_app_36` rules for it.
+* SELinux stays enforcing. The rules already cover `priv_app` plus `priv_app_29` through
+  `priv_app_36`; a future GSI on SDK 37+ needs one more generated block for `priv_app_37`.
 * `pm install` of the overlay APKs fails on this GSI (`INSTALL_FAILED_INTERNAL_ERROR: Not
   allowed to update system package to the same versionCode`) because they are scanned from
   `/system/product/overlay`; install and enable them by rebooting with the module instead.
