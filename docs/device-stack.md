@@ -186,3 +186,52 @@ Additional anomalies consistent with a modded GSI:
 * **Modem firmware / `sipc-core`** — the CP-side IMS stack (the actual SIP/IPSec
   implementation) is not on the filesystem; only the AP↔CP shared-memory
   transport (`sipc-core`, used by `ims_bridge.ko` and `libimsstack.so`) is visible.
+
+---
+
+## Missing package: `com.spreadtrum.vowifi`
+
+`com.spreadtrum.ims` requests `com.spreadtrum.vowifi.permission.ACCESS_CONFIGURATION`
+(`decompiled/AndroidManifest.xml`, line 25), but the package is not installed on this
+device, and no package on the device declares that permission:
+
+```
+$ adb shell pm list packages -u | grep -i -E 'vowifi|wfc'          # (no output)
+$ adb shell cmd package list permissions | grep ACCESS_CONFIGURATION # (no output)
+$ adb shell find /system /system_ext /product /odm /vendor -iname '*vowifi*'
+/vendor/etc/init/vowifi.rc                                          # rc file only, no APK
+```
+
+Only three `com.spreadtrum.*` permissions exist device-wide
+(`com.spreadtrum.ims.permisson.IMS_COMMON` and two from
+`com.spreadtrum.proxy.nfwlocation`), so the request for `ACCESS_CONFIGURATION`
+is silently dropped at install time.
+
+### Was it findable online?
+
+No. Checked 2026-11-13:
+
+| Source | Result |
+|---|---|
+| Web search (`"com.spreadtrum.vowifi"`, package + permission, `Vowifi.apk` + spreadtrum) | only unrelated apps: `com.cast4tv.vowifi`, `com.vodafone.gr.vowifi`, `pl.orange.vowifi` |
+| APKPure search | 17 unrelated apps, none matching |
+| APKMirror search | "No results found matching your query" |
+| Google Play | no such package |
+| GitHub repo search (`spreadtrum vowifi`, `X6525`) | 0 relevant repos; only a TWRP device tree for X6525 |
+| grep.app code index | 429 on every attempt (no hit when it did respond) |
+
+It only ever ships inside the vendor firmware image. Infinix X6525 stock packages are
+2.9-3.6 GB `.pac`/super dumps, and the free mirrors (firmwarefile, givemerom, filewale,
+halabtech) gate downloads behind accounts or paid tiers.
+
+### What this means
+
+The VoWiFi *implementation* is not in the missing app - it is in code that **is**
+present and already decompiled in this repo: `com/spreadtrum/ims/n3am/vowifi/`
+(`Constants`, `CountryCodeHelper`, `Utilities`, `RequestResolver`, `PhoneStateMonitor`,
+`WFCStateMonitorService`, `VideoStateNotifyService`) plus `libimsstack.so`, driven by the
+`persist.sys.vowifi.whitelist` toggles in `/vendor/etc/init/vowifi.rc` (see
+`docs/apk.md` and `docs/vendor-hals.md`). `com.spreadtrum.vowifi` is best read as a
+legacy Android 9/10-era companion that hosted the WFC settings UI and owned that
+permission; on this Android 13 build the app is gone while its permission request
+survives, which is harmless but confirms it was dropped from the product.
