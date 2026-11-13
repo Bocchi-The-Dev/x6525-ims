@@ -1,0 +1,167 @@
+# VoWiFi on this device: why it cannot register
+
+Status 2026-11-13, after pulling the `/sdcard` module and testing on the device.
+
+**Result: VoWiFi cannot be enabled on this build by any property, setting or
+carrier-config change.** The vendor IMS app's Wi-Fi-calling control path depends on a
+vendor AIDL service that is not shipped in this product. VoLTE is unaffected and
+continues to work.
+
+---
+
+## 1. The module that is installed
+
+`/sdcard/UniSoc_GSI_CallFix_v15.6.zip` (526,632 B,
+sha256 `2c75b013e4ccd326e7111e8a7bd55ba9b208f217b2bae138123a4b5046faf0fe`) is
+unpacked in `modules/UniSoc_GSI_CallFix_v15.6/`. It is the same module already
+installed as `/data/adb/modules/FOXXD_A67L_CallFix` (KernelSU).
+
+| File | Purpose |
+|---|---|
+| `system/system_ext/priv-app/ims/ims.apk` | patched stock Unisoc IMS v15 (identical to the deployed copy, sha256 `0bef8baa…`) |
+| `system/system_ext/bin/ims_bridged` | the `/dev/socket/imsbr` bridge daemon |
+| `system/system_ext/lib{,64}/libimsbrd.so` | userspace netlink helper used by the app |
+| `system/system_ext/etc/init/ims_bridged.rc` | init service definition |
+| `system/system_ext/etc/permissions/com.spreadtrum.ims.xml` | priv-app permission allowlist |
+| `system.prop` | VoLTE/IMS properties |
+| `post-fs-data.sh`, `service.sh`, `customize.sh` | module lifecycle scripts |
+| `sepolicy.rule` | SELinux additions |
+
+It targets **VoLTE** throughout. The README documents VoLTE, dual-SIM, data recovery and
+IMS-overlay conflicts; **VoWiFi is never claimed**, and nothing in the payload implements it.
+
+## 2. What the device reports
+
+```
+gsm.sys.volte.state   = 0,1      (slot 2/SIM 1 registered on LTE)
+gsm.sys.vowifi.state  = 0,0      (never registered over Wi-Fi)
+```
+Wi-Fi is associated, the SIM is Lycamobile UK (MCC/MNC 234/30, subId 1,
+`carrierId=2152`) and the modem *is* attached over IWLAN:
+
+```
+NetworkRegistrationInfo{ domain=PS transportType=WLAN registrationState=HOME
+    accessNetworkTechnology=IWLAN availableServices=[DATA] }
+mIsIwlanPreferred=true
+```
+
+That is the framework's IWLAN **data** PDN. `availableServices=[DATA]` — not `VOICE` — is the
+whole problem: the data side comes up, the voice side never does, so there is no
+"Wi-Fi calling" and `gsm.sys.vowifi.state` stays `0`.
+
+## 3. Root cause: the SRMI HAL is absent
+
+The vendor app talks to the CP through **SRMI** (`vendor.unisoc.frameworks.srmi`), not
+through `IImsRadio`:
+
+```
+decompiled/sources/com/spreadtrum/ims/srmi/SrmiServiceProxy.java:601
+    IBinder binder = ServiceManager.waitForDeclaredService(ISrmiManager.DESCRIPTOR + "/default");
+```
+
+On the device:
+
+```
+$ dmesg | grep srmi
+servicemanager: Caller(pid=2747,uid=10196,…) Could not find
+vendor.unisoc.frameworks.srmi.ISrmiManager/default in the VINTF manifest.
+No alternative instances declared in VINTF.
+
+$ logcat | grep IMS_SRMI
+[IMS_SRMI] SrmiChannel(CMCP_CPAP): SrmiMgr do not ready, can not process the other cmds.
+
+$ service list | grep -c srmi                     → 0
+$ find /vendor /system_ext /odm /product /system -iname '*srmi*'   → (nothing)
+$ pm list packages | grep -i srmi                 → (nothing)
+```
+
+The only file on the whole device mentioning SRMI is the IMS permission allowlist
+(`com.spreadtrum.ims.permisson.SRMI_COMMON`). None of the pulled vendor libraries
+(`urild`, `librilcore.so`, `vendor.unisoc.hardware.radio*-V1-ndk.so`, `libimsstack.so`,
+`vendor.sprd.hardware.radio@1.0.so`) contains the string `ISrmiManager`, so the provider is
+not hiding inside the radio HAL either.
+
+### What SRMI carries
+
+Channels are named `CMCP_CPAP`, `CMCP_CPAP_SIM1`, `CMCP_CPAP_SIM2`, `VoWifi-cpims`,
+`ike-srmi-ap-n3am` (`n3am/vowifi/Constants.java`). The VoWiFi services push these
+attributes to the CP:
+
+| Attribute | id | Meaning |
+|---|---|---|
+| `wfc_enabled` | 2 | WFC on/off — **the one the CP needs to start voice over IWLAN** |
+| `wfc_pref_mode` | 3 | Wi-Fi preferred / cellular preferred |
+| `wfc_pref_mode_roaming` | 4 | roaming preference |
+| `volte_enabled` | 5 | VoLTE on/off |
+| `wifi_status` / `wifi_bssid` / `wifi_SSID` | 7 / 8 / 20 | which AP is in use |
+| `wifi_ip_same_as_old`, `wifi_disabled`, `wifi_standard` | 9 / 10 / 19 | handover decisions |
+| `country_code_response` | 16 | regulatory/home-country decision |
+| `sim_ready`, `primary_phone`, `airplane_mode`, `screen_state` | 0 / 1 / 6 / 18 | state sync |
+
+With `ISrmiManager` missing, `WFCStateMonitorService.checkWFCState()` can call
+`isWfcEnabledByPlatform()`, but the resulting `wfc_enabled=1` never reaches the CP.
+`IImsRadio.notifyVoWifiWhiteList()` (RIL 8085) is a *separate*, working path — it only
+tells urild the SIM is VoWiFi-whitelisted; it does not enable WFC.
+
+VoLTE keeps working because it is CP-internal: the kernel module logs
+`cptuple-add(sip) … sim1:cpln@cpsk`, i.e. the modem registers SIP over LTE on its own.
+
+## 4. Changes applied to the device (all reversible)
+
+Applied while testing, and left in place because they are correct prerequisites:
+
+```sh
+setprop persist.dbg.wfc_avail_ovr 1          # framework: WFC available despite carrier config
+setprop persist.sys.vowifi.whitelist true    # vendor: getVoWifiDebugMode()=1 -> RIL 8085
+setprop persist.sys.vowifi.lab.sim false     # lab mode (2) broke VoLTE; keep off
+settings put global wfc_ims_enabled 1
+settings put global wfc_ims_mode 1
+settings put global wfc_ims_roaming_enabled 0
+content update --uri content://telephony/siminfo \
+    --bind wfc_ims_enabled:i:1 --where "_id=1"   # subscription property; isub now reports 1
+```
+
+Effect: `dumpsys isub` now shows `isWifiCallingEnabled=1` (was `-1`) and the WFC toggle is no
+longer carrier-blocked (`carrier_wfc_ims_available_bool=false` on Lycamobile is bypassed by
+`persist.dbg.wfc_avail_ovr`). `gsm.sys.vowifi.state` is still `0,0`, exactly as predicted.
+
+Do **not** set `persist.sys.vowifi.lab.sim=true`: it selects debug mode 2 and, in testing,
+left both slots at `gsm.sys.volte.state=0,0` until reverted.
+
+### Things that do not work here
+
+* `cmd phone cc …` (carrier-config overrides, `CarrierConfigManager.overrideConfig`) →
+  `cc: Permission denied.` even as root; it would need an app holding `MODIFY_PHONE_STATE`.
+* `insmod ims_bridge.ko` → already loaded (`ims_bridge 110592 0 - Live`); the module is not
+  the problem.
+* Starting `ims_bridged` by hand creates no socket. The process is a zombie
+  (`init: Untracked process … state: Z`) because init never parsed the module's
+  `ims_bridged.rc`, so `init.svc.ims_bridged` is empty. The bridge is not needed for VoLTE
+  and is not the VoWiFi blocker.
+
+## 5. What would actually fix it
+
+1. **Port the SRMI HAL.** Find a Unisoc build that ships
+   `vendor.unisoc.frameworks.srmi.ISrmiManager/default` — a vendor service binary plus its
+   VINTF fragment and init entry (search a stock firmware for `ISrmiManager`, e.g.
+   `/vendor/bin/hw/*srmi*`, `/vendor/lib64/*srmi*`). Add it as a module and re-test;
+   success looks like `createSrmiChannelWithCb` succeeding and `CMCP_CPAP` becoming ready
+   in logcat, then `gsm.sys.vowifi.state` turning into `1` on the populated slot.
+2. **Write a shim service** implementing the four `ISrmiManager`/`ISrmiChannel` methods and
+   relaying the attribute TLVs to the CP over sipc. The wire format is undocumented and
+   would have to be reverse-engineered from `libimsstack.so`/modem traces.
+3. **Nothing else.** Carrier config, WFC settings, whitelist properties and SELinux are all
+   already correct; they cannot substitute for the missing HAL.
+
+Note the `com.spreadtrum.vowifi` package (see `device-stack.md`) is unrelated to this: it is
+absent too, but nothing calls it. The VoWiFi logic lives in `com.spreadtrum.ims` itself.
+
+## 6. Reproduce the diagnosis
+
+```sh
+adb shell getprop gsm.sys.vowifi.state                  # 0,0
+adb shell 'su -c dmesg | grep srmi'                    # ISrmiManager not found in VINTF
+adb shell 'logcat -d | grep -E "IMS_SRMI|IWLAN"'       # SrmiMgr not ready; IWLAN DATA only
+adb shell service list | grep -c srmi                  # 0
+adb shell 'dumpsys isub | grep isWifiCallingEnabled'   # 1 (user setting is on)
+```

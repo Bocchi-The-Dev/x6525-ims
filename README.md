@@ -90,6 +90,7 @@ mark to steer IKE/ESP/SIP/RTP between Wi-Fi and the modem's internal network.
 | [`docs/interfaces.md`](docs/interfaces.md) | The AIDL/HIDL surfaces the APK implements or consumes (descriptors, hashes, version, method counts). |
 | [`docs/vendor-hals.md`](docs/vendor-hals.md) | **Pulled from the device.** Vendor HAL layer: `IImsRadio` (AIDL v2, `70beebfb…`), its `librilcore.so` implementation (98 methods, RIL request 8000+), `urild`, `libimsbrd`, `libimsstack`, `ims_bridge.ko`. |
 | [`docs/device-stack.md`](docs/device-stack.md) | **Pulled from the device.** Inventory of the six IMS APKs, decompiled class counts, service/owner map, IMS property snapshot, and evidence of which files were pushed. |
+| [docs/vowifi.md](docs/vowifi.md) | Why Wi-Fi calling cannot register on this build: the missing SRMI HAL. |
 
 ## Recovered artifacts
 

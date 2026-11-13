@@ -1,0 +1,6 @@
+id=FOXXD_A67L_CallFix
+name=UniSoc GSI Call Fix (Android 15+ IMS)
+version=v15.6
+versionCode=7
+author=Nova
+description=Restores VoLTE/IMS on UniSoc GSIs (Android 15-17) using the stock Android 15 com.spreadtrum.ims app. Patches signature/SELinux/Android 17 background-service crash points, bundles missing Unisoc IMS framework classes, installs the ims_bridged daemon, configures both SIM slots, disables conflicting IMS overlays, and shortens the Android 17 data-deactivation timeout so mobile data recovers after a toggle.

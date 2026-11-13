@@ -5,3 +5,6 @@ device-pull/**/*.apk
 device-pull/**/*.odex
 device-pull/**/*.vdex
 device-pull/**/libimsstack.so
+
+# Module payload binaries: hashed in docs/vowifi.md instead of committed.
+modules/**/*.apk
