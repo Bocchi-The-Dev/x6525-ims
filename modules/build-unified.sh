@@ -1,0 +1,21 @@
+#!/bin/sh
+# Assemble the merged module zip. Overlay APKs come from overlay/out (built by
+# overlay/build.sh); the CallFix payload lives in modules/sprdims_unified/.
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(dirname "$HERE")
+SRC=$HERE/sprdims_unified
+OUT=$HERE/out
+ZIP=$OUT/sprdims_unified-v1.0.zip
+
+sh "$ROOT/overlay/build.sh" >/dev/null
+mkdir -p "$SRC/system/product/overlay" "$OUT"
+cp "$ROOT/overlay/out/sprdims-framework.apk" \
+   "$SRC/system/product/overlay/org.buffy.treble.overlay.sprdims.framework.apk"
+cp "$ROOT/overlay/out/sprdims-telephony.apk" \
+   "$SRC/system/product/overlay/org.buffy.treble.overlay.sprdims.telephony.apk"
+
+rm -f "$ZIP"
+( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' )
+echo "built $ZIP"
+unzip -l "$ZIP" | tail -3

@@ -1,0 +1,6 @@
+id=sprdims_unified
+name=Unisoc IMS unified (VoLTE + RRO)
+version=v1.0
+versionCode=1
+author=Buffy (CallFix payload by Nova)
+description=Merges UniSoc_GSI_CallFix v15.6 with the SPRD IMS RRO overlays: stock Android 15 com.spreadtrum.ims app, its privileged-permission allowlist, ims_bridged daemon + libimsbrd.so, IMS SELinux rules, VoLTE/LTE network properties, and the resource overlays that bind com.spreadtrum.ims as MmTel and turn on the framework VoLTE/WFC gates. Replaces both FOXXD_A67L_CallFix and sprdims_overlay.

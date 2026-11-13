@@ -1,6 +1,0 @@
-id=sprdims_overlay
-name=Unisoc IMS RRO overlay (VoLTE)
-version=v1
-versionCode=1
-author=Buffy
-description=Framework + telephony resource overlays that bind com.spreadtrum.ims as the MMTEL provider and enable the VoLTE/WFC gates AOSP leaves off. Pair with UniSoc_GSI_CallFix.

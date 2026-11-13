@@ -35,6 +35,14 @@ build() {
 build sprdims-framework "$HERE/fw"
 build sprdims-telephony "$HERE/phone"
 
+# Keep the merged module's copy of the APKs in sync.
+for pair in "sprdims-framework:org.buffy.treble.overlay.sprdims.framework" \
+            "sprdims-telephony:org.buffy.treble.overlay.sprdims.telephony"; do
+  src=${pair%%:*}; dst=${pair##*:}
+  d="$ROOT/modules/sprdims_unified/system/product/overlay"
+  [ -d "$d" ] && cp "$OUT/$src.apk" "$d/$dst.apk"
+done
+
 echo
 echo "=== outputs"
 ls -la "$OUT"/*.apk
