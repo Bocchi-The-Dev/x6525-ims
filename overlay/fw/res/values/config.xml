@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AOSP 13 default is false; Settings/telephony use this to expose the VoLTE toggle. -->
+    <bool name="config_carrier_volte_available">true</bool>
+
+    <!-- Unisoc repurposes this AOSP TV bool as its "WFC available" gate:
+         ImsManagerEx.isWfcEnabledByPlatform() reads it (mm). Keep it true. -->
+    <bool name="config_cecTvWakeOnOneTouchPlayEnabled_default">true</bool>
+
+    <!-- Unisoc repurposes this as VoWiFi-on-board:
+         ImsConfigImpl.isVoWiFiEnabledByBoard() reads android.R.bool.config_deviceSupportsHighPerfTransitions. -->
+    <bool name="config_deviceSupportsHighPerfTransitions">true</bool>
+
+    <!-- Legacy key still consulted by older vendor stacks and some GSIs. -->
+    <string name="config_ims_package" translatable="false">com.spreadtrum.ims</string>
+</resources>

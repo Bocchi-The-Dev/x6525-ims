@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.buffy.treble.overlay.sprdims.framework"
+    android:versionCode="1"
+    android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33" />
+    <!-- Framework-level IMS gates the Unisoc app reads via android.R / Resources.getSystem(). -->
+    <overlay android:targetPackage="android"
+        android:priority="600"
+        android:isStatic="false" />
+</manifest>

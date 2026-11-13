@@ -8,3 +8,10 @@ device-pull/**/libimsstack.so
 
 # Module payload binaries: hashed in docs/vowifi.md instead of committed.
 modules/**/*.apk
+
+# Local toolchain and overlay build intermediates.
+tools/
+overlay/keys/
+overlay/out/*-unsigned.apk
+overlay/out/*-aligned.apk
+overlay/out/*.flat/

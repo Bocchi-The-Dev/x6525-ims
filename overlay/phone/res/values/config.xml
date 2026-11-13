@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bind the Unisoc IMS app as the MMTEL/MmTel provider instead of AOSP/FLOSS IMS. -->
+    <string name="config_ims_mmtel_package" translatable="false">com.spreadtrum.ims</string>
+    <!-- Unisoc ships no RCS service in this product; keep RCS unbound. -->
+    <string name="config_ims_rcs_package" translatable="false" />
+</resources>
