@@ -51,7 +51,7 @@ table in `README.md`.
 ## Build
 
 ```sh
-sh modules/build-unified.sh        # rebuilds the overlays, refreshes the tree, writes modules/out/sprdims_unified-v1.0.zip
+sh modules/build-unified.sh        # rebuilds the overlays, refreshes the tree, writes modules/out/sprdims_unified-v2.0.zip
 ```
 
 Requires the Android build-tools and platform-33 `android.jar` that `overlay/build.sh`
@@ -60,8 +60,8 @@ already needs. `modules/out/` is gitignored.
 ## Install
 
 ```sh
-adb push modules/out/sprdims_unified-v1.0.zip /data/local/tmp/
-adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v1.0.zip"
+adb push modules/out/sprdims_unified-v2.0.zip /data/local/tmp/
+adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v2.0.zip"
 # if the old modules are still present, retire them so only one copy of each file wins:
 adb shell su -c "touch /data/adb/modules/FOXXD_A67L_CallFix/remove \
                        /data/adb/modules/sprdims_overlay/remove"

@@ -1,7 +1,8 @@
 # UniSoc GSI Call Fix - Android 15+ IMS port
 
 ui_print ""
-ui_print " Unisoc IMS unified (VoLTE + RRO)"
+ui_print " Unisoc IMS + VoLTE for GSIs"
+ui_print " $(sed -n 's/^version=//p' "$MODPATH/module.prop" 2>/dev/null | head -1) by Nova"
 ui_print " ====================================="
 ui_print ""
 ui_print " Stock Unisoc IMS (com.spreadtrum.ims) v15"

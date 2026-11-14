@@ -6,7 +6,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
 SRC=$HERE/sprdims_unified
 OUT=$HERE/out
-ZIP=$OUT/sprdims_unified-v1.0.zip
+VER=$(sed -n 's/^version=//p' "$SRC/module.prop" | head -1)
+ZIP=$OUT/sprdims_unified-${VER:-v0}.zip
 
 sh "$ROOT/overlay/build.sh" >/dev/null
 mkdir -p "$SRC/system/product/overlay" "$OUT"
@@ -28,6 +29,6 @@ mkdir -p "$SRC/system/system_ext/priv-app/iwlanqns"
 cp "$OUT/qns/iwlanqns.apk" "$SRC/system/system_ext/priv-app/iwlanqns/iwlanqns.apk"
 
 rm -f "$ZIP"
-( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' 'qns/src/*' 'qns/AndroidManifest.xml' '*.java' )
+( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' 'qns' 'qns/*' '*.java' )
 echo "built $ZIP"
 unzip -l "$ZIP" | tail -3
