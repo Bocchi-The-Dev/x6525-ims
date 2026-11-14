@@ -11,12 +11,16 @@ ui_print " This module applies:"
 ui_print " 1. Patched stock IMS APK (system_ext/priv-app)"
 ui_print " 2. Missing Unisoc IMS framework classes, bundled"
 ui_print " 3. ims_bridged daemon + libimsbrd.so"
-ui_print " 4. VoLTE enablement properties for slot 0 + slot 1"
-ui_print " 5. LTE preferred network mode (9) for slot 0 + slot 1"
+ui_print " 4. VoLTE enablement properties (Unisoc platforms only)"
+ui_print " 5. LTE preferred network mode when the device has none"
 ui_print " 6. SELinux rules for IMS communication"
 ui_print " 7. RRO overlays binding com.spreadtrum.ims as MmTel"
 ui_print "    (org.buffy.treble.overlay.sprdims.*)"
 ui_print ""
+
+[ -n "$MODPATH" ] && MODDIR="$MODPATH"
+MODDIR=${MODDIR:-${0%/*}}
+. "$MODDIR/common.sh"
 
 SDK=$(getprop ro.build.version.sdk)
 REL=$(getprop ro.build.version.release)
@@ -24,6 +28,15 @@ ui_print " Android: ${REL:-unknown} (SDK ${SDK:-unknown})"
 if [ -n "$SDK" ] && [ "$SDK" -lt 35 ] 2>/dev/null; then
     ui_print " WARNING: this APK targets Android 15+ (SDK 35+)."
     ui_print "          Older releases need the upstream Android 14 module."
+fi
+
+if is_unisoc; then
+    ui_print " Platform: Unisoc ($(getprop ro.board.platform)) - full feature set"
+else
+    ui_print " Platform: $(getprop ro.board.platform) (not Unisoc)"
+    ui_print " The IMS APK and radio properties are Unisoc specific."
+    ui_print " The module will install but skip every Unisoc-only step,"
+    ui_print " so a non-Unisoc device is left exactly as it was."
 fi
 
 RIL_IMPL=$(getprop gsm.version.ril-impl)
@@ -45,6 +58,7 @@ fi
 
 # File modes (zip extraction normally preserves them, but be explicit).
 chmod 0755 "$MODPATH/customize.sh" "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" 2>/dev/null
+chmod 0644 "$MODPATH/common.sh" 2>/dev/null
 chmod 0755 "$MODPATH/system/system_ext/bin/ims_bridged" 2>/dev/null
 chmod 0644 "$MODPATH/system/system_ext/lib/libimsbrd.so" 2>/dev/null
 chmod 0644 "$MODPATH/system/system_ext/lib64/libimsbrd.so" 2>/dev/null
@@ -53,45 +67,33 @@ chmod 0644 "$MODPATH/system/system_ext/lib64/libimsbrd.so" 2>/dev/null
 # so the freshly mounted APK is picked up on the next boot.
 find /data/system/package_cache -maxdepth 2 -name 'ims-*' -delete 2>/dev/null
 
-# Some GSIs (Android 17 AOSP/Langsdorff builds) ship com.android.imsstack and
-# an overlay that forces config_ims_mmtel_package to it. Disable those at
-# install time so the next boot resolves MMTEL to com.spreadtrum.ims.
-if command -v cmd >/dev/null 2>&1; then
-    for ov in \
-        com.android.overlay.imsstack_telephony \
-        com.langsdorff.overlay.ims_telephony \
-        me.phh.treble.overlay.flossims_telephony \
-        me.phh.treble.overlay.mtkims_telephony \
-        me.phh.treble.overlay.cafims_telephony \
-        me.phh.treble.overlay.slsiims_telephony \
-        me.phh.treble.overlay.hwims_telephony
-    do
-        if cmd overlay list 2>/dev/null | grep -q "$ov"; then
-            cmd overlay disable "$ov" 2>/dev/null
-            ui_print " Disabled conflicting IMS overlay: $ov"
-        fi
+# Some GSIs ship a competing IMS stack (com.android.imsstack, PHH floss/mtk/
+# caf/slsi/hw overlays, vendor overlays) whose RRO forces config_ims_mmtel_package
+# away from us. common.sh knows the list and only touches packages that exist.
+if is_unisoc && command -v cmd >/dev/null 2>&1; then
+    reconcile_overlays
+    for ov in $IMS_OVERLAY_CONFLICTS; do
+        overlay_installed "$ov" && ui_print " Conflicting IMS overlay disabled: $ov"
     done
-    if cmd overlay list 2>/dev/null | grep -q me.phh.treble.overlay.sprdims_telephony; then
-        cmd overlay enable me.phh.treble.overlay.sprdims_telephony 2>/dev/null
-        ui_print " Enabled Spreadtrum IMS overlay"
-    fi
-    for ov in \
-        org.buffy.treble.overlay.sprdims.framework \
-        org.buffy.treble.overlay.sprdims.telephony
-    do
-        if cmd overlay list 2>/dev/null | grep -q "$ov"; then
-            cmd overlay enable "$ov" 2>/dev/null
-            ui_print " Enabled bundled IMS overlay: $ov"
+    for ov in $IMS_OVERLAY_OURS; do
+        if overlay_installed "$ov"; then
+            ui_print " Bundled IMS overlay enabled: $ov"
         else
             ui_print " IMS overlay not scanned yet (applies after reboot): $ov"
         fi
     done
+else
+    ui_print " Overlay step skipped (not the Unisoc stack on this device)."
 fi
 
 ui_print " Notes:"
-ui_print " - APK is signed with the AOSP test platform key."
-ui_print "   GSIs using that key grant its privileged permissions."
+ui_print " - APK is signed with the AOSP test platform key. GSIs using that"
+ui_print "   key grant its privileged permissions; on GSIs with a different"
+ui_print "   platform key the module relaxes ro.control_privapp_permissions to"
+ui_print "   log at boot so the app still starts (check logcat if it does not)."
 ui_print " - Both SIM slots are configured; an empty slot is ignored."
+ui_print " - Any other IMS overlay on this GSI is reported in logcat as"
+ui_print "   \"overlay noticed (not touched)\" so it can be added to the list."
 ui_print ""
 ui_print " After reboot:"
 ui_print " - getprop gsm.sys.volte.state should show 0,1 for slot 1"

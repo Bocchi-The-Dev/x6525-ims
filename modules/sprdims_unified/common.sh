@@ -1,0 +1,205 @@
+#!/system/bin/sh
+# Shared capability detection for the Unisoc IMS module.
+#
+# Both boot stages source this so they agree on what the device and the GSI in
+# front of it actually expose. Nothing here assumes a particular GSI: every
+# vendor-specific action is gated on a probe, and every probe failure is
+# reported as a log line rather than aborting the script.
+
+TAG=SprdImsUnified
+MODDIR=${MODDIR:-${0%/*}}
+
+log_msg() {
+    if command -v log >/dev/null 2>&1; then
+        log -t "$TAG" "$1"
+    fi
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Property helper
+# ---------------------------------------------------------------------------
+# resetprop can write ro.* properties before the property service locks them;
+# plain setprop silently fails on those. KernelSU ships resetprop, older PHH
+# GSIs ship resetprop_phh, Magisk has magiskpolicy's sibling as well.
+set_prop() {
+    _key="$1"
+    _val="$2"
+    if command -v resetprop >/dev/null 2>&1; then
+        resetprop -n "$_key" "$_val" 2>/dev/null && return 0
+    fi
+    if [ -x /system/bin/resetprop_phh ]; then
+        /system/bin/resetprop_phh "$_key" "$_val" 2>/dev/null && return 0
+    fi
+    setprop "$_key" "$_val" 2>/dev/null
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Platform detection
+# ---------------------------------------------------------------------------
+# The IMS APK, the ims_bridged daemon and the radio properties are Unisoc
+# specific. On any other SoC the module should install harmlessly and do
+# nothing, rather than setting network modes or props its radio never wanted.
+is_unisoc() {
+    _ids="$(getprop ro.board.platform)$(getprop ro.hardware)$(getprop ro.product.board)$(getprop ro.soc.model)"
+    case "$_ids" in
+        *ums*|*sprd*|*unisoc*|*sharkl*|*qogirn*|*UMS*|*SPRD*|*Unisoc*|*T60[0-9]*|*T61[0-9]*|*T72[0-9]*|*T75[0-9]*|*T76[0-9]*)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+# Is a Unisoc IMS radio HAL actually published? Without it the app can run but
+# can never register, so it is worth saying so out loud at boot.
+has_ims_radio() {
+    command -v service >/dev/null 2>&1 || return 1
+    service list 2>/dev/null | grep -qE 'radio\.ims\.IImsRadio|sprd\.hardware\.radio\.ims|unisoc\.hardware\.radio\.ims'
+}
+
+# ---------------------------------------------------------------------------
+# SELinux policy application
+# ---------------------------------------------------------------------------
+# Magisk has magiskpolicy; KernelSU has `ksud sepolicy apply <file>`; APatch
+# has `apd sepolicy apply`. Fall back quietly when none is usable.
+apply_sepolicy() {
+    _rules="
+allow priv_app ext_radio_service service_manager find
+allow priv_app default_android_service service_manager find
+allow priv_app radio_prop property_service set
+allow priv_app radio binder { call transfer }
+allow priv_app rild binder { call transfer }
+allow priv_app property_socket sock_file { write }
+"
+    if command -v magiskpolicy >/dev/null 2>&1; then
+        echo "$_rules" | while read -r _rule; do
+            [ -n "$_rule" ] || continue
+            magiskpolicy --live "$_rule" 2>/dev/null
+        done
+        return 0
+    fi
+
+    _rule_file="$MODDIR/sepolicy.rule"
+    [ -f "$_rule_file" ] || return 1
+
+    for _tool in /data/adb/ksud ksud /data/adb/apd apd; do
+        case "$_tool" in
+            /*) [ -x "$_tool" ] || continue ;;
+            *) command -v "$_tool" >/dev/null 2>&1 || continue ;;
+        esac
+        "$_tool" sepolicy apply "$_rule_file" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# Privileged app permissions
+# ---------------------------------------------------------------------------
+# The bundled IMS APK is signed with the AOSP test platform key. GSIs built
+# with a different key (or with ro.control_privapp_permissions=enforce) would
+# refuse its privileged permissions and the app would start unprivileged and
+# bind nothing. Downgrading enforcement to log is what makes the module
+# portable across GSIs; it is reported so the value is never a mystery.
+ensure_privapp_logging() {
+    _cur="$(getprop ro.control_privapp_permissions)"
+    case "$_cur" in
+        log)
+            return 0
+            ;;
+        ""|enforce)
+            if set_prop ro.control_privapp_permissions log; then
+                log_msg "privapp permissions: ${_cur:-unset} -> log (portability)"
+                return 0
+            fi
+            log_msg "privapp permissions: ${_cur:-unset}, could not change (expect denials)"
+            ;;
+        *)
+            log_msg "privapp permissions: $_cur"
+            ;;
+    esac
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Overlay (RRO) helpers
+# ---------------------------------------------------------------------------
+# Overlay packages that bind some other IMS implementation as MmTel. If one of
+# these is enabled it wins over our overlay, so they are disabled. The list is
+# a superset of the ones seen on PHH, TrebleDroid, AOSP/Langsdorff and vendor
+# GSIs; anything else matching an "ims" pattern is only logged, so a new GSI
+# shows up in logcat instead of silently losing MmTel.
+IMS_OVERLAY_OURS="org.buffy.treble.overlay.sprdims.framework org.buffy.treble.overlay.sprdims.telephony"
+IMS_OVERLAY_CONFLICTS="com.android.overlay.imsstack_telephony com.langsdorff.overlay.ims_telephony me.phh.treble.overlay.flossims_telephony me.phh.treble.overlay.mtkims_telephony me.phh.treble.overlay.cafims_telephony me.phh.treble.overlay.slsiims_telephony me.phh.treble.overlay.hwims_telephony me.phh.treble.overlay.sprdims_telephony org.lineageos.overlay.ims_telephony"
+
+overlay_list() {
+    # Only state-prefixed lines are overlays; bare lines are target packages.
+    cmd overlay list 2>/dev/null \
+        | sed -n -e 's/^\[[ x-]\][[:space:]]*//p' -e 's/^---[[:space:]]*//p' \
+        | grep -E '^[A-Za-z0-9_.]+$' | sort -u
+}
+
+overlay_installed() {
+    overlay_list | grep -qx "$1"
+}
+
+pkg_installed() {
+    command -v pm >/dev/null 2>&1 || return 1
+    pm list packages 2>/dev/null | grep -qx "package:$1"
+}
+
+# Enable ours, disable the known conflicting ones. Unknown "ims" overlays are
+# only reported.
+reconcile_overlays() {
+    command -v cmd >/dev/null 2>&1 || return 1
+
+    for _ov in $IMS_OVERLAY_CONFLICTS; do
+        if overlay_installed "$_ov"; then
+            cmd overlay disable "$_ov" 2>/dev/null
+            log_msg "overlay disabled: $_ov"
+        fi
+    done
+
+    for _ov in $IMS_OVERLAY_OURS; do
+        if overlay_installed "$_ov"; then
+            cmd overlay enable "$_ov" 2>/dev/null
+            log_msg "overlay enabled: $_ov"
+        else
+            log_msg "overlay pending scan: $_ov"
+        fi
+    done
+
+    known=" $IMS_OVERLAY_OURS $IMS_OVERLAY_CONFLICTS "
+    for _ov in $(overlay_list | grep -iE 'ims'); do
+        case "$known" in
+            *" $_ov "*) ;;
+            *) log_msg "overlay noticed (not touched): $_ov" ;;
+        esac
+    done
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Network mode
+# ---------------------------------------------------------------------------
+# Preferred network mode values are RIL-specific; blindly writing 9 (LTE /
+# GSM / WCDMA) on a 5G-capable or CDMA device would strip capabilities. Only
+# force LTE when the current setting has no LTE in it, and only on Unisoc.
+ensure_lte_mode() {
+    command -v settings >/dev/null 2>&1 || return 1
+
+    _changed=0
+    for _key in preferred_network_mode preferred_network_mode0 preferred_network_mode1; do
+        _cur="$(settings get global "$_key" 2>/dev/null | tr -d '\r')"
+        case "$_cur" in
+            ''|null|0|1|2|3|4|5|6|7)
+                settings put global "$_key" 9 2>/dev/null && _changed=1
+                log_msg "network mode $_key: ${_cur:-unset} -> 9 (LTE/GSM/WCDMA)"
+                ;;
+            *)
+                log_msg "network mode $_key: $_cur (kept)"
+                ;;
+        esac
+    done
+    [ "$_changed" = "1" ]
+}

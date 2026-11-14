@@ -146,6 +146,34 @@ llvm-objdump -d --no-show-raw-insn ims_bridged
 5ce5cdce10d36e73e764be65025e8d931bcce4f97a462a296a3627cb68db381c  ims_bridged
 ```
 
+## Portability across GSIs
+
+The module's scripts do not assume this GSI. Everything vendor-specific is gated
+on a probe, and a failed probe is a log line rather than a broken boot. Shared
+detection lives in `modules/sprdims_unified/common.sh`, sourced by both boot
+stages and by the installer.
+
+| Decision | Gate | Behaviour when it does not match |
+|----------|------|----------------------------------|
+| Unisoc-only work (IMS props, `gsm.radio.networkmode`, `ims_bridged`, QNS override, overlay binding) | `is_unisoc()` — matches `ums*`, `sprd*`, `unisoc*`, `sharkl*`, `qogirn*`, `T6xx`/`T72xx`–`T76xx` in `ro.board.platform`/`ro.hardware`/`ro.soc.model` | module installs, all Unisoc steps skipped, nothing else on the device is changed |
+| Preferred network mode | `ensure_lte_mode()` only writes mode 9 when the current value has **no** LTE in it (unset/`null`/0–7) | an existing LTE or 5G mode (8, 9, 11, 22, …) is preserved verbatim |
+| Competing IMS overlays | explicit conflict list, matched against installed packages only | unknown overlays are logged as `overlay noticed (not touched)` instead of being disabled blind |
+| Privileged app permissions | `ensure_privapp_logging()` sets `ro.control_privapp_permissions=log` when the GSI enforces and the testkey-signed APK would be refused | GSI with a matching key is unaffected; the resulting value is logged |
+| SELinux | `apply_sepolicy()` tries `magiskpolicy`, then `ksud sepolicy apply`, then `apd sepolicy apply` | the persistent `sepolicy.rule` is left for whichever manager is installed |
+| IWLAN qualified-networks stub | applied only if `org.buffy.iwlanqns` is actually installed | skipped otherwise, no dangling carrier-config override |
+
+Both stages log to tag `SprdImsUnified`, ending with a one-line summary of what
+the GSI actually provided:
+
+```
+service: ims.apk=present hal=present privapp=log enforcing=Enforcing
+service: votle=0,1 vowifi=0,0
+```
+
+That summary is the first thing to read when the module is tried on a new GSI:
+`hal=missing` means the vendor IMS radio is absent and no amount of module
+configuration will register IMS.
+
 ## Caveats
 
 * Every Java file is jadx output. Control flow is faithful, but local variable

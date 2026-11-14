@@ -1,36 +1,31 @@
 #!/system/bin/sh
-# Early boot stage. Magisk runs this BEFORE modules are mounted and BEFORE
-# zygote starts, and it is time-limited. Keep it short and never wait for
-# boot_completed here.
+# Early boot stage. Runs BEFORE modules are mounted and before zygote starts,
+# and it is time-limited. Keep it short and never wait for boot_completed.
+#
+# Everything device-specific is gated through common.sh so this stage stays
+# harmless on a GSI or a SoC the module was not built for.
 
 MODDIR=${0%/*}
-TAG=CallFix
-KSUD=/data/adb/ksud
-[ -x "$KSUD" ] || KSUD=$(command -v ksud 2>/dev/null)
+. "$MODDIR/common.sh"
 
-log_msg() {
-    if command -v log >/dev/null 2>&1; then
-        log -t "$TAG" "$1"
-    fi
-}
+log_msg "post-fs-data: start"
 
 # Apply the IMS SELinux rules as early as possible. The persistent
-# sepolicy.rule file is loaded at pre-init by Magisk; KernelSU needs an
-# explicit apply.
-if command -v magiskpolicy >/dev/null 2>&1; then
-    magiskpolicy --live "allow priv_app ext_radio_service service_manager find" 2>/dev/null
-    magiskpolicy --live "allow priv_app default_android_service service_manager find" 2>/dev/null
-    magiskpolicy --live "allow priv_app radio_prop property_service set" 2>/dev/null
-    magiskpolicy --live "allow priv_app radio binder { call transfer }" 2>/dev/null
-    magiskpolicy --live "allow priv_app rild binder { call transfer }" 2>/dev/null
-    magiskpolicy --live "allow priv_app property_socket sock_file { write }" 2>/dev/null
-elif [ -n "$KSUD" ] && [ -f "$MODDIR/sepolicy.rule" ]; then
-    "$KSUD" sepolicy apply "$MODDIR/sepolicy.rule" >/dev/null 2>&1
+# sepolicy.rule file is loaded at pre-init by Magisk; KernelSU and APatch need
+# an explicit apply. SELinux is expected to stay ENFORCING: these rules are the
+# whole requirement, so a denial means the rule set is incomplete, not that
+# enforcing is wrong.
+if apply_sepolicy; then
+    log_msg "post-fs-data: IMS sepolicy applied ($(getenforce 2>/dev/null))"
+else
+    log_msg "post-fs-data: no policy tool found, sepolicy.rule left for the manager"
 fi
 
-# SELinux is expected to stay ENFORCING. The rules above are the whole
-# requirement; if a denial appears, add it to sepolicy.rule rather than
-# switching the device to permissive.
-if [ "$(getenforce)" = "Enforcing" ]; then
-    log_msg "post-fs-data: SELinux enforcing, IMS rules applied"
+# Testkey-signed IMS APK on a GSI whose platform key differs.
+ensure_privapp_logging
+
+if is_unisoc; then
+    log_msg "post-fs-data: Unisoc platform ($(getprop ro.board.platform))"
+else
+    log_msg "post-fs-data: non-Unisoc platform ($(getprop ro.board.platform)) - IMS actions deferred/skipped"
 fi

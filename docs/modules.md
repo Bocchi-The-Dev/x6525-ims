@@ -19,8 +19,10 @@ modules/sprdims_unified/
 ├── module.prop                                id=sprdims_unified, versionCode=1
 ├── customize.sh                               installer: preflight checks, disables rival
 │                                              IMS overlays, enables ours
-├── post-fs-data.sh                            early: IMS SELinux rules, permissive fallback
-├── service.sh                                 late: props, network mode, ims_bridged, overlays
+├── common.sh                                  shared probing: is_unisoc(), sepolicy, overlays,
+│                                              privapp logging, network-mode policy
+├── post-fs-data.sh                            early: IMS SELinux rules, privapp logging, probe
+├── service.sh                                 late: gated props, network mode, ims_bridged, overlays
 ├── sepolicy.rule                              IMS/priv_app/radio rules (priv_app_29..36)
 ├── system.prop                                VoLTE + modem-stability properties
 └── system/
@@ -38,6 +40,13 @@ modules/sprdims_unified/
 `service.sh` is the CallFix script with the overlay-enable loop extended to include the
 two `org.buffy` packages; `customize.sh` does the same at install time so a module
 installed before first boot still ends up with the overlays enabled.
+
+Everything vendor-specific now routes through `common.sh`, so the module can be flashed
+on a GSI it was not built against without changing that device: Unisoc-only steps are
+gated on `is_unisoc()`, the network mode is only forced when the current value has no
+LTE in it, competing overlays are matched against what is actually installed, and the
+SELinux tool is whichever of `magiskpolicy`/`ksud`/`apd` exists. See the portability
+table in `README.md`.
 
 ## Build
 
