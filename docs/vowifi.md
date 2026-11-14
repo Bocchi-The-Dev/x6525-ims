@@ -476,3 +476,48 @@ overrides cleared, `ro.telephony.iwlan_operation_mode=AP-assisted`).
 Useful checks if this is picked up again: put the SIM in a phone known to do Lyca VoWiFi, to see
 whether the line itself is provisioned; if it is, the remaining variable is device identity, not
 the GSI stack.
+
+---
+
+## 2026-11-14 (final): why this device cannot do VoWiFi, with the SIM ruled out
+
+The SIM itself is fine: it does VoWiFi on a Samsung SM-A135F. So the line is provisioned, and the
+refusal is device-facing. Two device-side facts close the case:
+
+**1. The SRMI manager service does not exist in this firmware.** The vendor IMS app expects
+`vendor.unisoc.frameworks.srmi.ISrmiManager/default`, and servicemanager says it outright:
+
+```
+I/servicemanager: Caller(pid=2419,uid=10219) Could not find
+  vendor.unisoc.frameworks.srmi.ISrmiManager/default in the VINTF manifest.
+```
+
+Searching the whole vendor partition finds no service and no binary that even embeds the interface
+name:
+
+```
+for f in /vendor/lib64/*.so /vendor/bin/*; do strings "$f" | grep -q ISrmiManager && echo "$f"; done
+# (no output — 82 vendor init files, none of them an SRMI service)
+```
+
+`/vendor/etc/init/vowifi.rc` (the only VoWiFi file in the vendor image) contains nothing but
+property triggers for `persist.dbg.wfc_avail_ovr`; that override was already `1`, and setting
+`persist.sys.vowifi.whitelist=true` changed nothing. So the app's whole WFC/IWLAN pipeline is
+answered by a service that was never built into this device. That path is dead on stock and GSI
+alike, which is also why the vendor `IwlanDataService` hangs at `SrmiMgr do not ready` the moment
+the framework finally calls it.
+
+**2. AOSP's own IWLAN stack gets a full IKEv2 + EAP-AKA run and is then refused by the network.**
+EE's ePDG answers the final IKE_AUTH with a private notify (16377) that AOSP treats as fatal, so
+that substitution cannot complete either. This is consistent with the SIM working in a Samsung:
+the carrier is accepting a device/implementation it recognises, not this one.
+
+Conclusion: VoWiFi is not reachable on this device + carrier combination. The module gets VoLTE,
+the framework-side IWLAN plumbing (qualified networks, preferred transport WLAN, IMS PDN request
+and handover, exported IWLAN services), but the tunnel needs vendor firmware that does not exist
+here, and the open-source replacement is rejected by the ePDG. A carrier that does not gate by
+device, or vendor firmware that ships the SRMI service, would change the outcome; nothing in the
+GSI or this module can.
+
+Final state: `gsm.sys.volte.state=0,1`, `gsm.sys.vowifi.state=0,0`, AP-assisted, all WLAN
+overrides cleared.
