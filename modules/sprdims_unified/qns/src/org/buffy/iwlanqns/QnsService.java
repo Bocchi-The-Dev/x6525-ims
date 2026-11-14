@@ -3,6 +3,7 @@ package org.buffy.iwlanqns;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -30,12 +31,66 @@ public class QnsService extends QualifiedNetworksService {
     private Handler mHandler;
     private Provider mProvider;
     private String mLastState;
+    private ConnectivityManager mConnectivityManager;
+    private ConnectivityManager.NetworkCallback mImsCallback;
+    private boolean mImsRequested;
 
     @Override
     public void onCreate() {
         super.onCreate();
         mHandler = new Handler(Looper.getMainLooper());
+        mConnectivityManager = getSystemService(ConnectivityManager.class);
         Log.i(TAG, "service created");
+    }
+
+    /**
+     * Ask for an IMS network. Nothing in the framework requests one by itself: DataNetworkController
+     * only creates INTERNET requests internally, and the vendor IMS app manages its own PDN outside
+     * the data stack. With the IMS APN preferred on WLAN, this request is what makes telephony call
+     * setupDataCall() on the vendor IwlanDataService and bring up the ePDG tunnel.
+     */
+    private void syncImsRequest(boolean wanted) {
+        if (wanted == mImsRequested) return;
+        if (wanted) {
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_IMS)
+                    .build();
+            mImsCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    Log.i(TAG, "IMS network available: " + network);
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    Log.i(TAG, "IMS network lost: " + network);
+                }
+
+                @Override
+                public void onUnavailable() {
+                    Log.i(TAG, "IMS network unavailable");
+                }
+            };
+            try {
+                mConnectivityManager.requestNetwork(request, mImsCallback, 60_000);
+                mImsRequested = true;
+                Log.i(TAG, "requested IMS network");
+            } catch (RuntimeException e) {
+                Log.e(TAG, "requestNetwork failed", e);
+            }
+        } else {
+            if (mImsCallback != null) {
+                try {
+                    mConnectivityManager.unregisterNetworkCallback(mImsCallback);
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "unregisterNetworkCallback failed", e);
+                }
+                mImsCallback = null;
+            }
+            mImsRequested = false;
+            Log.i(TAG, "released IMS network request");
+        }
     }
 
     @Override
@@ -74,6 +129,7 @@ public class QnsService extends QualifiedNetworksService {
                 networks.add(AccessNetworkConstants.AccessNetworkType.EUTRAN);
             }
             updateQualifiedNetworkTypes(ApnSetting.TYPE_IMS, networks);
+            syncImsRequest(wifi && wfc);
             mHandler.postDelayed(this::evaluate, POLL_INTERVAL_MS);
         }
     }

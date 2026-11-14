@@ -314,3 +314,45 @@ INTERNET requests, and it logs nothing from `onImsFeatureRegistered`/`onImsFeatu
 `ImsFeature: notifyCapabilitiesStatusChanged Capabilities = 7`), but that readiness never turns
 into an IMS data request inside DNC — so there is still nothing for the (now correct) WLAN
 preferred transport to act on. That is the next thing to instrument.
+
+---
+
+## 2026-11-14 (cont.): the IMS network request itself
+
+Reading `PhoneSwitcher`/`TelephonyNetworkFactory`/`DataNetworkController` settled the next question:
+**nothing in the framework ever requests an IMS PDN by itself**. `DataNetworkController` only creates
+INTERNET requests internally; an IMS network comes in as a `ConnectivityManager` request from an app
+(AOSP ImsStack does this). The Unisoc app manages its own PDN over RIL instead, so DNC's request list
+never contained IMS — that is why even a correct "IMS preferred on WLAN" decision had nothing to act
+on.
+
+`org.buffy.iwlanqns` now also requests `TRANSPORT_CELLULAR + NET_CAPABILITY_IMS` while Wi-Fi and Wi-Fi
+Calling are both up, and releases it otherwise. The request must come from a privileged app:
+`NET_CAPABILITY_IMS` is a restricted capability (`CONNECTIVITY_USE_RESTRICTED_NETWORKS`,
+`signature|privileged`). This app is not signed with the platform key, so
+`system/system_ext/etc/permissions/privapp-permissions-org.buffy.iwlanqns.xml` allowlists it.
+
+Verified:
+
+```
+D/DNC-1: onAddNetworkRequest: added [REQUEST id=68, [Transports: CELLULAR Capabilities: IMS...],
+         RequestorPkg: org.buffy.iwlanqns], mPriority=40, state=UNSATISFIED
+```
+
+### The request is still rejected, and why
+
+```
+Data evaluation: reason=NEW_REQUEST, disallowed: NOT_IN_SERVICE SERVICE_OPTION_NOT_SUPPORTED
+NO_SUITABLE_DATA_PROFILE, network type=UNKNOWN, reg state=NOT_REG_OR_SEARCHING
+```
+
+`DataNetworkController.evaluateNetworkRequest()` gates every setup on
+`serviceStateAllowsPSAttach(mServiceState, transport)`, and for the WLAN transport that reads the
+WLAN PS `NetworkRegistrationInfo`. Its registration state is `NOT_REG_OR_SEARCHING` because the IMS
+stack has not registered over IWLAN — which cannot happen before the ePDG tunnel exists. That is the
+same bootstrap dependency as before, now visible from the framework side: the vendor stack must
+report the WLAN transport as in service (or bring up the tunnel) for the framework to proceed.
+
+Operational note: PackageManager does not notice a changed system_ext APK unless the version code
+changes. Bump `versionCode` in `qns/AndroidManifest.xml` and clear `/data/system/package_cache/*`
+when shipping a new QNS build (the app is then re-scanned at the next boot).

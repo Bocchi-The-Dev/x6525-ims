@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- org.buffy.iwlanqns is a privileged system_ext app that asks ConnectivityService for an
+     IMS network request. It is not signed with the platform key, so the privileged permission
+     has to be allowlisted explicitly. -->
+<permissions>
+    <privapp-permissions package="org.buffy.iwlanqns">
+        <permission name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS" />
+    </privapp-permissions>
+</permissions>
