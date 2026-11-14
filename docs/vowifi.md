@@ -417,3 +417,62 @@ IKEv2/IpSecManager and needs no SRMI; pointing
 `carrier_data_service_wlan_package_override_string` /
 `carrier_network_service_wlan_class_override_string` at it would replace the SRMI-gated
 implementation on any GSI that keeps the standard carrier config keys.
+
+---
+
+## 2026-11-14 (cont.): AOSP Iwlan tried, and the ePDG says no
+
+With the framework side solved, the last remaining idea was to replace the SRMI-gated vendor
+tunnel with AOSP's own `com.google.android.iwlan` (already installed on the GSI at
+`/system/system_ext/priv-app/Iwlan`), via:
+
+```sh
+cmd phone cc set-value -s 1 -p carrier_data_service_wlan_package_override_string com.google.android.iwlan
+cmd phone cc set-value -s 1 -p carrier_network_service_wlan_package_override_string com.google.android.iwlan
+```
+
+This works mechanically — the open-source service is bound and does the whole IKEv2 exchange in
+the AP with no SRMI anywhere:
+
+```
+D/IwlanDataService[1]: Setup data call with network: 5, reason: HANDOVER, pduSessionId: 0,
+    DataProfile: [ApnSetting] Lycamobile IMS, 3635, 23430, ims
+D/IwlanDataService[1]: bringup Tunnel with result:true
+```
+
+The ePDG FQDN is the standard one (`epdg.epc.mnc030.mcc234.pub.3gppnetwork.org` — the vendor app
+only embeds the `.pub.3gppnetwork.org` suffix, so both stacks target EE's ePDG) and it resolves
+(31.94.76.9). IKE_SA_INIT and the EAP-AKA exchange both complete; the failure is in the *final*
+IKE_AUTH response:
+
+```
+E/IKE: IkeSessionStateMachine: IKE Session fatal error in CreateIkeLocalIkeAuthPostEap
+E/IKE: android.net.ipsec.ike.exceptions.UnrecognizedIkeProtocolException
+E/EpdgTunnelManager[1]: Closing tunnel: error: TYPE: IWLAN_IKE_PROTOCOL_EXCEPTION ERR: 16377
+D/IwlanDataService[1]: cause=IWLAN_IKE_PRIVATE_PROTOCOL_ERROR(0x4009) ...
+```
+
+The ePDG sends a private notify, type **16377**, and AOSP's IKE implementation treats *any*
+unrecognized error notify as fatal — `IkeNotifyPayload.validateAndBuildIkeException()` has no
+case for the 3GPP private range (8192–16383) or for Ericsson-private values, so it throws
+`UnrecognizedIkeProtocolException` and the tunnel is torn down. 16377 is not in the TS 24.302
+table (which stops around 11055, e.g. 8192 PDN_CONNECTION_REJECTION, 9002 NO_APN_SUBSCRIPTION),
+so it is a network/vendor-specific refusal after authentication succeeded. Making the IKE
+exchange IPv4-only (IMS APN protocol changed to `IP`) did not change the result.
+
+### Where this leaves VoWiFi
+
+`vowifi.state` remains `0,0`. Two independent walls remain, and neither is fixable from the GSI:
+
+1. EE's ePDG refuses the tunnel with a private error notify after EAP succeeds. Whether that is
+   IMEI/device allowlisting, Lyca VoWiFi provisioning not yet active on this line, or an Ericsson
+   private policy, cannot be determined from the UE side.
+2. Even with a tunnel, the vendor IMS app has to register over IWLAN, and that logic runs through
+   the same SRMI channel that is permanently "not ready".
+
+VoLTE is unaffected and stays at `0,1` with all IWLAN experiments reverted (WLAN service
+overrides cleared, `ro.telephony.iwlan_operation_mode=AP-assisted`).
+
+Useful checks if this is picked up again: put the SIM in a phone known to do Lyca VoWiFi, to see
+whether the line itself is provisioned; if it is, the remaining variable is device identity, not
+the GSI stack.
