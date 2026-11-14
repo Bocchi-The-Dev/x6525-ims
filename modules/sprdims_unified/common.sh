@@ -180,6 +180,32 @@ reconcile_overlays() {
 }
 
 # ---------------------------------------------------------------------------
+# IWLAN qualified-networks stub: is it needed at all?
+# ---------------------------------------------------------------------------
+# The vendor IwlanQualifiedNetworksService only ever reports qualified networks
+# by asking SRMI which transports are usable. When the SRMI manager service is
+# present the vendor service works and must be left alone; when it is absent the
+# vendor service can never report anything, and the framework will keep the IMS
+# preferred transport at WWAN forever. That absence is the exact condition the
+# stub exists to cover, so it doubles as the need test.
+#
+# Opt out with: touch /data/adb/sprdims_unified/disable_iwlan_stub
+SRMI_SERVICE=vendor.unisoc.frameworks.srmi.ISrmiManager/default
+QNS_STUB_OPT_OUT=${QNS_STUB_OPT_OUT:-/data/adb/sprdims_unified/disable_iwlan_stub}
+
+srmi_present() {
+    command -v service >/dev/null 2>&1 || return 1
+    service list 2>/dev/null | grep -q "$SRMI_SERVICE"
+}
+
+qns_stub_needed() {
+    is_unisoc || return 1
+    [ -f "$QNS_STUB_OPT_OUT" ] && return 1
+    srmi_present && return 1
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Network mode
 # ---------------------------------------------------------------------------
 # Preferred network mode values are RIL-specific; blindly writing 9 (LTE /

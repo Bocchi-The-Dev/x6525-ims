@@ -88,25 +88,47 @@ if [ "$UNISOC" = "1" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Wi-Fi Calling / IWLAN
+# Wi-Fi Calling / IWLAN qualified-networks stub
 # ---------------------------------------------------------------------------
-# The stock IwlanQualifiedNetworksService binds but never reports qualified
-# networks (its SRMI channel is permanently "not ready"), so the framework
-# keeps preferred transport at WWAN for IMS and never asks for a WLAN IMS PDN.
-# Point the qualified networks service at our stub. Only useful with the
-# Unisoc stack, and only if the stub actually shipped in this build.
+# Only applied when the vendor IwlanQualifiedNetworksService actually cannot
+# report: it asks SRMI for usable transports, so with no SRMI manager service it
+# never reports IMS-on-WLAN and the framework keeps preferred transport at WWAN
+# forever. Where SRMI is present the vendor service works and is left alone, and
+# any override this module previously installed is removed again.
+QNS_KEY=carrier_qualified_networks_service_package_override_string
+
 if [ "$UNISOC" = "1" ]; then
-    if command -v settings >/dev/null 2>&1; then
-        settings put global wfc_ims_enabled 1 2>/dev/null
-        settings put global wfc_ims_mode 2 2>/dev/null
-    fi
-    if command -v cmd >/dev/null 2>&1 && pkg_installed org.buffy.iwlanqns; then
-        for slot in 0 1 2; do
-            cmd phone cc set-value -s "$slot" \
-                -p carrier_qualified_networks_service_package_override_string \
-                org.buffy.iwlanqns >/dev/null 2>&1
-        done
-        log_msg "service: qualified networks service -> org.buffy.iwlanqns"
+    if qns_stub_needed; then
+        if command -v settings >/dev/null 2>&1; then
+            settings put global wfc_ims_enabled 1 2>/dev/null
+            settings put global wfc_ims_mode 2 2>/dev/null
+        fi
+        if command -v cmd >/dev/null 2>&1 && pkg_installed org.buffy.iwlanqns; then
+            for slot in 0 1 2; do
+                cmd phone cc set-value -s "$slot" -p "$QNS_KEY" \
+                    org.buffy.iwlanqns >/dev/null 2>&1
+            done
+            log_msg "service: vendor QNS is SRMI-gated, override -> org.buffy.iwlanqns"
+        else
+            log_msg "service: stub needed but org.buffy.iwlanqns is not installed, skipped"
+        fi
+    else
+        if [ -f "$QNS_STUB_OPT_OUT" ]; then
+            log_msg "service: QNS stub disabled by $QNS_STUB_OPT_OUT"
+        else
+            log_msg "service: SRMI present, vendor QNS left alone"
+        fi
+        if command -v cmd >/dev/null 2>&1; then
+            for slot in 0 1 2; do
+                cur=$(cmd phone cc get-value -s "$slot" -p "$QNS_KEY" 2>/dev/null)
+                case "$cur" in
+                    *org.buffy.iwlanqns*)
+                        cmd phone cc set-value -s "$slot" -p "$QNS_KEY" "" >/dev/null 2>&1
+                        log_msg "service: cleared stale QNS override on slot $slot"
+                        ;;
+                esac
+            done
+        fi
     fi
 fi
 

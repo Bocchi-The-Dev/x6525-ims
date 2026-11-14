@@ -160,7 +160,23 @@ stages and by the installer.
 | Competing IMS overlays | explicit conflict list, matched against installed packages only | unknown overlays are logged as `overlay noticed (not touched)` instead of being disabled blind |
 | Privileged app permissions | `ensure_privapp_logging()` sets `ro.control_privapp_permissions=log` when the GSI enforces and the testkey-signed APK would be refused | GSI with a matching key is unaffected; the resulting value is logged |
 | SELinux | `apply_sepolicy()` tries `magiskpolicy`, then `ksud sepolicy apply`, then `apd sepolicy apply` | the persistent `sepolicy.rule` is left for whichever manager is installed |
-| IWLAN qualified-networks stub | applied only if `org.buffy.iwlanqns` is actually installed | skipped otherwise, no dangling carrier-config override |
+| IWLAN qualified-networks stub | `qns_stub_needed()` — Unisoc, **no** SRMI manager service, and no opt-out file | not needed means the stub is dropped from the payload at install and any override this module set earlier is cleared again |
+
+The IWLAN stub deserves its own note, because it is the one piece that changes
+framework behaviour. The vendor `IwlanQualifiedNetworksService` answers "which
+transports are usable" by asking SRMI, so:
+
+* **SRMI present** (a build that really ships VoWiFi) — the vendor service works,
+the stub is unnecessary, it is removed from the payload at install time and any
+stale `carrier_qualified_networks_service_package_override_string` this module
+previously wrote is cleared on the next boot.
+* **SRMI absent** (this Infinix build) — the vendor service can never report, so
+the stub is kept and the override installed; that is the only way the framework
+will consider IMS on WLAN at all.
+* **Your choice** — `touch /data/adb/sprdims_unified/disable_iwlan_stub` and
+reboot: the stub is removed from the payload and the override is cleared, even
+when SRMI is absent. Worth doing on a device where Wi-Fi calling cannot complete,
+so the framework never prefers a WLAN IMS path that will not come up.
 
 Both stages log to tag `SprdImsUnified`, ending with a one-line summary of what
 the GSI actually provided:

@@ -39,6 +39,25 @@ else
     ui_print " so a non-Unisoc device is left exactly as it was."
 fi
 
+# The IWLAN qualified-networks stub only exists to work around a vendor QNS
+# that is gated on SRMI. If this device has SRMI (vendor QNS works) or the user
+# opted out, drop it from the payload so nothing overrides telephony at all.
+QNS_DIR="$MODPATH/system/system_ext/priv-app/iwlanqns"
+if [ -d "$QNS_DIR" ]; then
+    if qns_stub_needed; then
+        ui_print " IWLAN QNS stub: kept (vendor QNS is SRMI-gated)"
+    else
+        rm -rf "$QNS_DIR"
+        rm -f "$MODPATH/system/system_ext/etc/permissions/privapp-permissions-org.buffy.iwlanqns.xml"
+        ui_print " IWLAN QNS stub: removed from payload (not needed)"
+        if [ -f "$QNS_STUB_OPT_OUT" ]; then
+            ui_print "   disabled by $QNS_STUB_OPT_OUT"
+        else
+            ui_print "   SRMI manager present: the vendor QNS works here"
+        fi
+    fi
+fi
+
 RIL_IMPL=$(getprop gsm.version.ril-impl)
 NET_TYPE=$(getprop gsm.network.type)
 VOLTE_STATE=$(getprop gsm.sys.volte.state)
