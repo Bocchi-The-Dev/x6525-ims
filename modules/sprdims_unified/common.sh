@@ -182,27 +182,53 @@ reconcile_overlays() {
 # ---------------------------------------------------------------------------
 # IWLAN qualified-networks stub: is it needed at all?
 # ---------------------------------------------------------------------------
-# The vendor IwlanQualifiedNetworksService only ever reports qualified networks
-# by asking SRMI which transports are usable. When the SRMI manager service is
-# present the vendor service works and must be left alone; when it is absent the
-# vendor service can never report anything, and the framework will keep the IMS
-# preferred transport at WWAN forever. That absence is the exact condition the
-# stub exists to cover, so it doubles as the need test.
+# The vendor IwlanQualifiedNetworksService answers "which transports are usable
+# for IMS" by asking SRMI, and the vendor IwlanDataService builds the tunnel the
+# same way. So a stub only earns its place when BOTH are true:
 #
-# Opt out with: touch /data/adb/sprdims_unified/disable_iwlan_stub
+#   1. the vendor QNS cannot report (no SRMI manager service), so the framework
+#      needs telling that IMS is allowed on WLAN, and
+#   2. something on this device can actually answer with a tunnel - i.e. the
+#      WLAN IMS data service has been pointed at a package that does not itself
+#      need SRMI (carrier_data_service_wlan_package_override_string).
+#
+# Without (2) the stub would only move the framework onto a WLAN IMS path that
+# nothing can bring up, which is worse than leaving it alone. That is the exact
+# situation on a build with no SRMI and no alternate data service, so the answer
+# there is "not worthwhile": no stub, no override.
 SRMI_SERVICE=vendor.unisoc.frameworks.srmi.ISrmiManager/default
+QNS_KEY=carrier_qualified_networks_service_package_override_string
+WLAN_DATA_KEY=carrier_data_service_wlan_package_override_string
 QNS_STUB_OPT_OUT=${QNS_STUB_OPT_OUT:-/data/adb/sprdims_unified/disable_iwlan_stub}
+QNS_STUB_FORCE=${QNS_STUB_FORCE:-/data/adb/sprdims_unified/force_iwlan_stub}
 
 srmi_present() {
     command -v service >/dev/null 2>&1 || return 1
     service list 2>/dev/null | grep -q "$SRMI_SERVICE"
 }
 
+# Read a carrier-config string for slot 0 (the same value telephony uses when no
+# per-slot override is set).
+cc_value() {
+    command -v cmd >/dev/null 2>&1 || return 1
+    cmd phone cc get-value -s 0 -p "$1" 2>/dev/null | tr -d '\r' | head -1
+}
+
+# Is there a WLAN IMS data service that can build a tunnel without SRMI?
+wlan_tunnel_possible() {
+    srmi_present && return 0
+    _pkg=$(cc_value "$WLAN_DATA_KEY")
+    [ -n "$_pkg" ] || return 1
+    pkg_installed "$_pkg" || return 1
+    return 0
+}
+
 qns_stub_needed() {
     is_unisoc || return 1
     [ -f "$QNS_STUB_OPT_OUT" ] && return 1
+    [ -f "$QNS_STUB_FORCE" ] && return 0
     srmi_present && return 1
-    return 0
+    wlan_tunnel_possible
 }
 
 # ---------------------------------------------------------------------------

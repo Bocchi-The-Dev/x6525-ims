@@ -95,8 +95,6 @@ fi
 # never reports IMS-on-WLAN and the framework keeps preferred transport at WWAN
 # forever. Where SRMI is present the vendor service works and is left alone, and
 # any override this module previously installed is removed again.
-QNS_KEY=carrier_qualified_networks_service_package_override_string
-
 if [ "$UNISOC" = "1" ]; then
     if qns_stub_needed; then
         if command -v settings >/dev/null 2>&1; then
@@ -115,8 +113,10 @@ if [ "$UNISOC" = "1" ]; then
     else
         if [ -f "$QNS_STUB_OPT_OUT" ]; then
             log_msg "service: QNS stub disabled by $QNS_STUB_OPT_OUT"
-        else
+        elif srmi_present; then
             log_msg "service: SRMI present, vendor QNS left alone"
+        else
+            log_msg "service: QNS stub not worthwhile - no SRMI and no WLAN data service that can tunnel"
         fi
         if command -v cmd >/dev/null 2>&1; then
             for slot in 0 1 2; do

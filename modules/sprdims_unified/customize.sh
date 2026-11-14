@@ -52,8 +52,11 @@ if [ -d "$QNS_DIR" ]; then
         ui_print " IWLAN QNS stub: removed from payload (not needed)"
         if [ -f "$QNS_STUB_OPT_OUT" ]; then
             ui_print "   disabled by $QNS_STUB_OPT_OUT"
-        else
+        elif srmi_present; then
             ui_print "   SRMI manager present: the vendor QNS works here"
+        else
+            ui_print "   no SRMI and no WLAN IMS data service that can tunnel"
+            ui_print "   (the stub would only move IMS onto a path nothing can bring up)"
         fi
     fi
 fi
