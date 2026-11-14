@@ -128,6 +128,14 @@ else
     ui_print " Overlay step skipped (not the Unisoc stack on this device)."
 fi
 
+# Second, GSI-independent path for the same binding: the per-subscription
+# carrier config override. Applied now so the very first boot already has it.
+if is_unisoc && bind_mmtel_via_carrier_config; then
+    ui_print " MmTel also bound via carrier config (independent of the overlay)."
+else
+    ui_print " Carrier-config binding skipped; the overlay carries the binding."
+fi
+
 ui_print " Notes:"
 ui_print " - APK is signed with the AOSP test platform key. GSIs using that"
 ui_print "   key grant its privileged permissions; on GSIs with a different"

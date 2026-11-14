@@ -30,14 +30,20 @@ if [ "${IMS_A13:-0}" = "1" ] && [ -f "$HERE/ims-13.apk" ]; then
 else
     IMS_SRC=$ROOT/ims.apk
 fi
-# The Android 13 IMS app links against Unisoc's own ims-common framework classes
-# (com.android.ims.internal.IVoWiFiAttachCallback and friends), which a GSI does
-# not ship, so its Application.onCreate() dies on the first lookup. Bundle that
-# dex inside the APK as classes2.dex, before the one signing pass.
-if [ "${IMS_A13:-0}" = "1" ] && [ -f "$HERE/unisoc_ims_common.dex" ]; then
-    python3 - "$IMS_SRC" "$HERE/unisoc_ims_common.dex" "$OUT/ims-a13-common.apk" <<'PY'
+# The Android 13 IMS app links against Unisoc framework classes that a GSI does
+# not ship, so it dies on the first lookup:
+#   unisoc_ims_common.jar     -> com.android.ims.internal.IVoWiFiAttachCallback
+#   radio_interactor_common.jar -> com.android.unisoc.telephony.RadioInteractor
+# Both jars are dex-formatted, so each one is appended to the APK as its own
+# secondary dex (classes2, classes3) before the single signing pass. The radio
+# interactor dex is self-contained: all 31 classes it references are its own.
+if [ "${IMS_A13:-0}" = "1" ]; then
+    dex_n=2
+    for extra_dex in "$HERE/unisoc_ims_common.dex" "$HERE/radio_interactor_common.dex"; do
+        [ -f "$extra_dex" ] || continue
+        python3 - "$IMS_SRC" "$extra_dex" "$OUT/ims-a13-extra-$dex_n.apk" "classes$dex_n.dex" <<'PY'
 import sys, zipfile
-src, dex, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+src, dex, dst, name = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 raw = open(dex, "rb").read()
 zin = zipfile.ZipFile(src)
 items = [(i, zin.read(i.filename)) for i in zin.infolist()]
@@ -45,9 +51,11 @@ zin.close()
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
     for item, data in items:
         zout.writestr(item, data)
-    zout.writestr("classes2.dex", raw)
+    zout.writestr(name, raw)
 PY
-    IMS_SRC=$OUT/ims-a13-common.apk
+        IMS_SRC=$OUT/ims-a13-extra-$dex_n.apk
+        dex_n=$((dex_n + 1))
+    done
 fi
 
 if [ -f "$IMS_SRC" ]; then

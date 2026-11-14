@@ -45,9 +45,12 @@ setprop persist.ims.apn ims 2>/dev/null
 
 if [ "$UNISOC" = "1" ]; then
     # Unisoc IMS stack switches. Unknown on other SoCs, so never set there.
-    setprop persist.sys.phh.ims.floss true 2>/dev/null
     setprop persist.vendor.sys.volte.enable true 2>/dev/null
     setprop gsm.radio.networkmode 9 2>/dev/null
+
+    # On a PHH/TrebleDroid GSI, stop its IMS selector from mounting a competing
+    # implementation. No-op everywhere else.
+    neutralise_phh_ims || true
 
     ensure_lte_mode || true
 else
@@ -71,6 +74,17 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$UNISOC" = "1" ]; then
     reconcile_overlays || log_msg "service: overlay tool unavailable"
+fi
+
+# ---------------------------------------------------------------------------
+# Bind MmTel a second way: carrier config override
+# ---------------------------------------------------------------------------
+# Independent of the RRO, so the app still becomes the MMTEL provider on a GSI
+# whose phone overlay surface differs (or where the overlay has not been scanned
+# yet). Re-applied on every boot because overrides are keyed by subscription and
+# a SIM swap creates a new one.
+if [ "$UNISOC" = "1" ]; then
+    bind_mmtel_via_carrier_config || log_msg "service: carrier-config MmTel binding unavailable"
 fi
 
 # ---------------------------------------------------------------------------
@@ -169,7 +183,7 @@ fi
 # ---------------------------------------------------------------------------
 # Report what this GSI actually ended up with
 # ---------------------------------------------------------------------------
-log_msg "service: ims.apk=$( [ -f /system/system_ext/priv-app/ims/ims.apk ] && echo present || echo missing ) hal=$( has_ims_radio && echo present || echo missing ) privapp=$(getprop ro.control_privapp_permissions) enforcing=$(getenforce 2>/dev/null)"
+log_msg "service: ims.apk=$( [ -f /system/system_ext/priv-app/ims/ims.apk ] && echo present || echo missing ) hal=$( has_ims_radio && echo present || echo missing ) privapp=$(getprop ro.control_privapp_permissions) enforcing=$(getenforce 2>/dev/null) phh=$( is_phh_gsi && echo yes || echo no )"
 
 # Give IMS a bounded chance to register, then record the result. This is a log
 # line only; registration itself is driven by telephony.

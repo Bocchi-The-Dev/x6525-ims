@@ -158,8 +158,22 @@ current GSIs. The Android 13 app from the X6528B (Hot 40i) XOS 13 dump is kept a
 experiment because it is the same generation as the Smart 8 firmware:
 
 ```sh
-IMS_A13=1 sh modules/build-unified.sh   # needs modules/ims-13.apk + unisoc_ims_common.dex
+IMS_A13=1 sh modules/build-unified.sh
 ```
+
+That build needs three payloads beside the script, none of which are committed (they are
+extracted from the dump, and `modules/*.dex` is ignored):
+
+```sh
+apktool b -o modules/ims-13.apk .a13x                     # patched A13 app
+unzip -p <dump>/system/system/framework/unisoc_ims_common.jar      classes.dex > modules/unisoc_ims_common.dex
+unzip -p <dump>/system/system/framework/radio_interactor_common.jar classes.dex > modules/radio_interactor_common.dex
+```
+
+Each present dex is appended as `classes2.dex`, `classes3.dex`; a missing one is skipped
+with a line in the build log. The radio-interactor dex is what clears
+`NoClassDefFoundError: com.android.unisoc.telephony.RadioInteractor`, and it is
+self-contained — all 31 classes it references are its own.
 
 That build also switches on the legacy SRMI payload (`Srmi.apk`, `libsrmi*.so`,
 `srmi_proxyd`), whose service (`com.spreadtrum.ims` v33) wants
@@ -192,6 +206,31 @@ broadcast, and then stops on
 dump's `system/system/framework/radio_interactor_common.jar`. That jar (plus the 138
 `vendor/unisoc/hardware/radio/*` AIDL classes, which no dump jar provides) is the remaining
 gap. The default build is unaffected either way.
+
+## Portability across GSIs
+
+The module never assumes a particular GSI. Four things carry the VoLTE binding, and the
+first two are deliberately redundant:
+
+1. **RRO** (`sprdims-telephony`) overrides `com.android.phone`'s
+   `config_ims_mmtel_package` to `com.spreadtrum.ims`. This is the primary path, but it
+   only lands if the GSI's phone APK still declares that resource and the overlay has
+   been scanned.
+2. **Carrier config override**, applied at install and every boot:
+   `config_ims_mmtel_package_override_string` (and the legacy
+   `config_ims_package_override_string`) set per subscription on slots 0-2. AOSP honours
+   these independently of any overlay, so the binding survives a GSI whose phone overlay
+   surface differs. Overrides are keyed by subscription, hence the re-apply on each boot.
+3. **PHH/TrebleDroid IMS selector**: `persist.sys.phh.ims.caf|floss|sec` are forced to
+   `false` **only when those properties exist**, so a PHH GSI does not mount its own IMS
+   implementation over the vendor app. On any other GSI the function returns immediately.
+4. **Privapp enforcement**: `ro.control_privapp_permissions` is relaxed to `log` when a
+   GSI uses a platform key other than the AOSP test key this APK is signed with.
+
+Everything else is probed rather than assumed — Unisoc detection by
+`ro.board.platform`/`ro.hardware`, the IMS radio HAL by `service list`, SRMI by either
+of its two service generations, overlay packages by `cmd overlay list`. A failed probe
+logs one line in logcat (`SprdImsUnified`) and never aborts the boot script.
 
 ## Rollback
 

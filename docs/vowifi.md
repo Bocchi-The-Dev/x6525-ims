@@ -524,67 +524,6 @@ overrides cleared.
 
 ---
 
-## 2026-11-14 (final, corrected): SRMI is not on the IWLAN path
-
-§5 above assumed the missing SRMI manager was what stopped WFC. Measured against the APK, that
-assumption is wrong, so it is worth writing down before anyone spends another day on a shim.
-
-**What the shipped app actually uses SRMI for.** Class references in the `com.spreadtrum.ims`
-v35 dex, counted per package:
-
-| package | SRMI references |
-|---|---|
-| `com/spreadtrum/ims/srmi/rcs/` | 112 |
-| `com/spreadtrum/ims/srmi/imsdc/` | 39 |
-| `IwlanDataService`, `IwlanNetworkService`, `IwlanQualifiedNetworksService` | **0** |
-
-SRMI in this app is the RCS bootstrap and IMS data-channel transport. The Wi-Fi calling services
-never touch it; they hand the tunnel to the framework's IWLAN data service instead, which is the
-half that works (`IImsRadio.notifyVoWifiEnable` over RIL 8084, see the section above). The
-`SrmiMgr do not ready` message therefore explains a failed RCS/IMS-DC startup, not VoWiFi.
-
-**The two SRMI generations are different APIs, not different versions.** That also rules out
-bolting the Android 13 pieces onto the Android 15 app:
-
-| generation | interface | shape |
-|---|---|---|
-| Android 13 (`Srmi.apk`, SRMI 2020-03-26, Hot 40i `system_ext`) | `com.sprd.srmi.ISrmiService`, a Java binder registered by a persistent system-uid app | raw TLV buffers: `create(String,int)`, `allocTxMessage`, `putByteExtra`/`putIntExtra`/`putStringExtra`, `sendTxMessage`, `getTLV`, `freeRxMessage`, `destroy` |
-| Android 15 (IMS v35 expects) | `vendor.unisoc.frameworks.srmi.ISrmiManager/default`, an AIDL vendor service absent from this firmware | channels + callbacks: `createSrmiChannelWithCb` → `ISrmiChannel`, `destroySrmiChannel`, `ISrmiCallback` |
-
-A bridge is buildable in principle — a root-registered binder service (an app UID cannot add
-services; the legacy stack fails exactly there with `App UIDs cannot add services`) that accepts
-`createSrmiChannelWithCb` and drives the legacy TLV calls. But per the table above, the only
-thing it would restore is RCS and IMS-DC. VoWiFi would still stop at the ePDG, which is where it
-actually stops today.
-
-**Vendor evidence for where vendor VoWiFi really lives.** A Nokia C12 (Unisoc) platform tree
-contains, next to the IMS app, a *separate* component:
-
-```xml
-<!-- vendor/NokiaC12/frameworks/base/data/etc/com.spreadtrum.vowifi.xml -->
-<privapp-permissions package="com.spreadtrum.vowifi">
-    ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE,
-    ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, READ_PRIVILEGED_PHONE_STATE
-</privapp-permissions>
-<privapp-permissions package="com.spreadtrum.vowifi.conf">READ_PRIVILEGED_PHONE_STATE</privapp-permissions>
-<allow-in-power-save package="com.spreadtrum.vowifi" />
-```
-
-`com.sprd.ImsConnectionManager` (`READ_PRECISE_PHONE_STATE`) and Unisoc's own
-`UniCarrierConfigManager` keys (`show_vowifi_icon_int`, `support_vowifi_mms`,
-`support_vowifi_ecall`, `deregister_vowifi_before_ecall`, `synchronous_setting_for_wfc_volte`,
-`carrier_wfc_supports_ims_preferred_bool`) belong to the same layer. Neither APK is in our
-dumps, and the Hot 40i carries only `vendor/etc/init/vowifi.rc` — the whitelist property
-triggers (`persist.sys.vowifi.whitelist=true` → `persist.dbg.wfc_avail_ovr=1`,
-`persist.sys.vowifi.lab.sim`) with no app behind them.
-
-Unisoc's hardware guide adds the last piece of context: on UMS9230 a UART is documented as
-reserved for low-power VoWiFi to the WCN chip (UMW2652). Everything points the same way — WFC in
-this platform family is carried by vendor firmware we do not have, not by anything a GSI module
-can install.
-
----
-
 ## 2026-11-14 (final): SRMI measured — it is not on the IWLAN path
 
 §5 above assumed that porting the SRMI HAL was the fix. Measuring the shipped
@@ -609,7 +548,10 @@ The two SRMI generations are also different APIs, not two builds of one:
 A bridge is therefore buildable in principle — a root-registered `ISrmiManager` that
 translates channel operations onto the legacy TLV calls — but the payoff would be RCS
 bootstrap and IMS-DC, **not VoWiFi**, because nothing on the `Iwlan*` path calls SRMI in
-the first place. That closes §5 item 1 and item 2 as VoWiFi fixes.
+the first place. The Wi-Fi calling services hand the tunnel to the framework's IWLAN data
+service instead, which is the half that already works (`IImsRadio.notifyVoWifiEnable`
+over RIL 8084). A `SrmiMgr do not ready` line therefore explains a failed RCS/IMS-DC
+startup, not Wi-Fi calling. That closes §5 item 1 and item 2 as VoWiFi fixes.
 
 ### What the vendor tree does instead
 
@@ -643,3 +585,49 @@ on property:persist.sys.vowifi.lab.sim=true     -> setprop persist.dbg.wfc_avail
 On this device the override was already `1` at the time of the ePDG tests, so the
 conclusion of the previous section stands unchanged: the framework side is willing, the
 network is not.
+
+Unisoc's own hardware guide adds the last piece of context: on UMS9230 a UART is
+documented as reserved for low-power VoWiFi to the WCN chip (UMW2652). WFC in this
+platform family is carried by vendor firmware, not by anything a GSI module can install.
+
+## 2026-11-14: the VoWiFi stack Infinix left out (itel P682LPN, ums9230)
+
+The vendor VoWiFi implementation is not missing from Unisoc platforms — it is missing
+from *this product*. A dump of the itel P682LPN
+(`gitgud.io/okbuddygsi-dumps/itel/itel-P682LPN`, one branch,
+`sys_tssi_64_infinix-user-11-…-release-keys`) reports `ro.board.platform=ums9230`,
+i.e. the same SoC family as the Smart 8 / Hot 40i, and carries the whole stack:
+
+| Path in that dump | Size | What it is |
+| --- | --- | --- |
+| `system_ext/priv-app/SprdVoWifiService/SprdVoWifiService.apk` | 5.6 MB, 2 dexes | `com.spreadtrum.vowifi`, `sharedUserId=android.uid.phone`, links `com.unisoc.sdk.common`, `System.loadLibrary("support")` |
+| `system_ext/priv-app/SprdVoWifiConfiguration/…apk` | — | `com.spreadtrum.vowifi.conf`, the Settings screen |
+| `system_ext/bin/ju_ipsec_server` | 76 KB | ePDG IPsec daemon, unix socket `ju_ipsec_server`, `user root`, `group root vpn` |
+| `system_ext/etc/init/sprd_vowifi.rc` | — | declares that daemon + the same `persist.dbg.wfc_avail_ovr` triggers listed above |
+| `system_ext/etc/vowifi/ut_conf.xml` | — | uSIM/ePDG account config (`spn="Etisalat AE" mcc="424" mnc="{002}"`) |
+| `system_ext/etc/permissions/com.spreadtrum.vowifi.xml` | — | privapp grants (`ACCESS_NETWORK_STATE`, `READ_PRIVILEGED_PHONE_STATE`, …, `allow-in-power-save`) |
+| `vendor/etc/permissions/android.software.ipsec_tunnels.xml` | — | declares `android.software.ipsec_tunnels` |
+| `ImsCM.apk`, `ims_bridged`, `libimsbrd.so`, `libsrmi.so` | — | IMS connection manager + bridge + SRMI |
+
+Three things this settles:
+
+1. **Our firmware has the hook, not the implementation.** The X6528B dump contains
+   `vendor/etc/init/vowifi.rc` with byte-for-byte the same property triggers as the
+   itel's `sprd_vowifi.rc` — `persist.sys.vowifi.whitelist=true -> persist.dbg.wfc_avail_ovr 1`
+   — and no `ju_ipsec_server` service block, no `SprdVoWifiService`, no
+   `com.spreadtrum.vowifi` permission file. The SKU was built with the capability wired
+   in config and the components omitted.
+2. **IPsec tunnel support is not the blocker either.** The feature is declared by the
+   vendor XML on the itel and `pm list features` on the GSI already reports
+   `android.software.ipsec_tunnels`.
+3. **SRMI is still not on this path.** Neither dex in `SprdVoWifiService.apk` references
+   `srmi`/`SrmiManager` at all — consistent with the reference counts measured in the
+   v35 dex (`srmi/rcs` 112, `srmi/imsdc` 39, `Iwlan*` services 0).
+
+Why it is reference material rather than a port: the service insists on
+`android.uid.phone`, which on a GSI means the platform-certificate mismatch that forced
+`patch-ims.sh` to strip `sharedUserId` in the first place (an app that needs the phone
+uid cannot simply be re-signed). Behind that it needs `com.unisoc.sdk.common`, a native
+`libsupport.so`, `ju_ipsec_server`, and an operator XML — and even with all of it in
+place, EE's ePDG still answers the IKE_AUTH with private notify `16377`. The rejection
+happens before any of this code runs.

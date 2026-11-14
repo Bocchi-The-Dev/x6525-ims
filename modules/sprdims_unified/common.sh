@@ -150,6 +150,32 @@ pkg_installed() {
     pm list packages 2>/dev/null | grep -qx "package:$1"
 }
 
+# Is this a PHH/TrebleDroid GSI? Those carry an IMS selector of their own
+# (persist.sys.phh.ims.caf / .floss / .sec) that can mount a different IMS app
+# under us. The properties only exist there, so they are probed rather than
+# assumed, and left alone on every other GSI.
+is_phh_gsi() {
+    case "$(getprop ro.phh.build.version)$(getprop persist.sys.phh.ims.floss)$(getprop persist.sys.phh.ims.caf)" in
+        "") return 1 ;;
+    esac
+    return 0
+}
+
+# Tell a PHH GSI not to substitute its own IMS implementation. This is the
+# single most GSI-specific thing the module does, so it is both gated and
+# idempotent: on a plain AOSP/Lineage GSI it does nothing at all.
+neutralise_phh_ims() {
+    is_phh_gsi || return 1
+    _changed=0
+    for _k in caf floss sec; do
+        _cur="$(getprop "persist.sys.phh.ims.$_k")"
+        [ "$_cur" = "false" ] && continue
+        set_prop "persist.sys.phh.ims.$_k" false && _changed=1
+    done
+    [ "$_changed" = "1" ] && log_msg "phh ims selector: caf/floss/sec -> false (vendor IMS owns MmTel)"
+    return 0
+}
+
 # Enable ours, disable the known conflicting ones. Unknown "ims" overlays are
 # only reported.
 reconcile_overlays() {
@@ -213,6 +239,37 @@ srmi_present() {
         case "$_list" in *"$_svc"*) return 0 ;; esac
     done
     return 1
+}
+
+# ---------------------------------------------------------------------------
+# MmTel binding without an RRO
+# ---------------------------------------------------------------------------
+# The overlay points com.android.phone's config_ims_mmtel_package at the vendor
+# app, but an RRO only lands if the GSI's phone APK still has that resource and
+# the overlay is actually scanned. AOSP also honours a per-subscription carrier
+# config override with the same effect, and that key exists on every Android
+# 13+ GSI regardless of how its resources are laid out. Setting both means the
+# binding survives a GSI whose phone overlay surface differs.
+IMS_CC_MMTEL_PKG=config_ims_mmtel_package_override_string
+IMS_CC_PKG=config_ims_package_override_string
+IMS_TARGET_PKG=com.spreadtrum.ims
+
+bind_mmtel_via_carrier_config() {
+    command -v cmd >/dev/null 2>&1 || return 1
+    pkg_installed "$IMS_TARGET_PKG" || return 1
+    _ok=0
+    for _slot in 0 1 2; do
+        for _key in $IMS_CC_MMTEL_PKG $IMS_CC_PKG; do
+            cmd phone cc set-value -s "$_slot" -p "$_key" "$IMS_TARGET_PKG" >/dev/null 2>&1 && _ok=1
+        done
+    done
+    [ "$_ok" = "1" ] || return 1
+    _seen=$(cc_value "$IMS_CC_MMTEL_PKG")
+    case "$_seen" in
+        "$IMS_TARGET_PKG") log_msg "mMTel via carrier config: $IMS_CC_MMTEL_PKG=$_seen" ;;
+        *) log_msg "mMTel via carrier config: set, not yet readable (${_seen:-none})" ;;
+    esac
+    return 0
 }
 
 # Read a carrier-config string. `get-value` takes no -p (that is a set-value
