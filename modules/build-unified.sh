@@ -22,7 +22,12 @@ if [ -f "$ROOT/ims.apk" ]; then
     cp "$OUT/ims-patched.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
 fi
 
+# Stub qualified networks service (replaces the vendor one via a carrier config override).
+sh "$HERE/build-qns.sh" >/dev/null
+mkdir -p "$SRC/system/system_ext/priv-app/iwlanqns"
+cp "$OUT/qns/iwlanqns.apk" "$SRC/system/system_ext/priv-app/iwlanqns/iwlanqns.apk"
+
 rm -f "$ZIP"
-( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' 'shim/build/*' '*.java' )
+( cd "$SRC" && zip -qr "$ZIP" . -x '*.DS_Store' 'qns/src/*' 'qns/AndroidManifest.xml' '*.java' )
 echo "built $ZIP"
 unzip -l "$ZIP" | tail -3

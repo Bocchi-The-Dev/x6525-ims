@@ -117,6 +117,26 @@ if [ "$(getprop init.svc.vendor.ril-daemon)" != "running" ]; then
     setprop ctl.start vendor.ril-daemon 2>/dev/null
 fi
 
+# ---------------------------------------------------------------------------
+# Wi-Fi Calling / IWLAN
+# ---------------------------------------------------------------------------
+# The vendor IwlanQualifiedNetworksService binds but never reports qualified networks (its
+# SRMI channel is permanently "not ready"), so the framework keeps preferred transport at
+# WWAN for the IMS APN type and never asks IwlanDataService for a WLAN IMS PDN. Point the
+# qualified networks service at our stub, which reports IWLAN for IMS while Wi-Fi is up.
+if command -v settings >/dev/null 2>&1; then
+    settings put global wfc_ims_enabled 1 2>/dev/null
+    settings put global wfc_ims_mode 2 2>/dev/null
+fi
+if command -v cmd >/dev/null 2>&1 && [ -d /system/system_ext/priv-app/iwlanqns ]; then
+    for slot in 0 1 2; do
+        cmd phone cc set-value -s "$slot" \
+            -p carrier_qualified_networks_service_package_override_string \
+            org.buffy.iwlanqns >/dev/null 2>&1
+    done
+    log_msg "Qualified networks service overridden by org.buffy.iwlanqns"
+fi
+
 log_msg "Applied: stock Unisoc IMS v15, VoLTE on, LTE mode 9, slots 0+1, RRO overlays enabled"
 
 # ---------------------------------------------------------------------------

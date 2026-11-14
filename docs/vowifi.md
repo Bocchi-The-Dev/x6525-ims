@@ -230,10 +230,8 @@ PDN is rejected and `gsm.sys.volte.state` drops to `0,0`). `apn=ims` keeps VoLTE
 With all three fixed, `IwlanDataService` is bound and startable, the APN carries the IWLAN bearer,
 `carrier_wfc_ims_available_bool` is forced true on the SIM slot, and `isWifiCallingEnabled=1`, but
 `DataNetworkController` still never places an IMS data request on the WLAN transport, so no
-`setupDataCall` reaches `IwlanDataService` and `gsm.sys.vowifi.state` stays `0,0`. The next thing
-to instrument is `DataNetworkController`'s preferred-transport evaluation
-(`EVALUATE_PREFERRED_TRANSPORT`) and the `AccessNetworksManager` decision, which is what turns a
-connected Wi-Fi network into a WLAN IMS network request.
+`setupDataCall` reaches `IwlanDataService` and `gsm.sys.vowifi.state` stays `0,0`. That is fixed
+in the next section: the gate is the vendor qualified-networks service.
 
 ### Dead end: the SRMI shim
 
@@ -252,3 +250,67 @@ E/servicemanager: NULL VINTF MANIFEST!: framework
 That invalid fragment takes down HAL lookups globally (`netd`, `audioserver`, …) and boot-loops the
 device, so it was removed. The shim and its launcher were dropped as well: with the registered
 service still resolving to `mISrmiManager is null`, it bought nothing.
+
+---
+
+## 2026-11-14 (cont.): the preferred-transport gate, and the stub QNS
+
+Reading A13 `AccessNetworksManager` and `DataNetworkController` showed the real gate. `ANM`
+never decides anything itself: it binds the vendor **QualifiedNetworksService** and takes
+`onQualifiedNetworkTypesChanged()` as the answer for each APN type. Only then does
+`setPreferredTransports()` move the IMS APN to `TRANSPORT_TYPE_WLAN`, which is what makes
+`DataNetworkController` ask `IwlanDataService` for a WLAN IMS PDN.
+
+On this device that callback never arrives. `com.spreadtrum.ims/.IwlanQualifiedNetworksService`
+binds successfully (two `ConnectionRecord`s from `com.android.phone`), but the app's SRMI channel
+is permanently stuck:
+
+```
+D/[IMS_SRMI] SrmiChannel(CMCP_CPAP): The new msg will be added to cmd list with key: 3
+W/[IMS_SRMI] SrmiChannel(CMCP_CPAP): SrmiMgr do not ready, can not process the other cmds.
+```
+
+So `mAvailableNetworks` stays empty for every APN type, `getPreferredTransport(TYPE_IMS)` returns
+WWAN, `ServiceState.mIsIwlanPreferred` stays `false`, and no WLAN request is ever made. Sending
+`AT+VOWIFIEN=1` directly over RIL does not change this — the app, not the modem, is the missing
+link.
+
+### Fix: `org.buffy.iwlanqns`
+
+`modules/build-qns.sh` builds a platform-signed privileged APK containing a
+`QualifiedNetworksService` that reports `[IWLAN, EUTRAN]` for `ApnSetting.TYPE_IMS` while Wi-Fi is
+connected and `wfc_ims_enabled=1`, and an empty list otherwise (empty = "no opinion", framework
+routes to WWAN). `service.sh` points the framework at it with the carrier config override for
+every slot:
+
+```sh
+cmd phone cc set-value -s 1 \
+  -p carrier_qualified_networks_service_package_override_string org.buffy.iwlanqns
+```
+
+The carrier config key is honoured by this build (the ANM code path reads
+`KEY_CARRIER_QUALIFIED_NETWORKS_SERVICE_PACKAGE_OVERRIDE_STRING`), and the app is compiled against
+the full A13 framework jar in `tools/android-13/android-all-13.jar` (the SDK stub there has no
+hidden telephony APIs).
+
+Verified working:
+
+```
+D/ANM-1: bind to org.buffy.iwlanqns
+D/ANM-1: setPreferredTransports: apnType=ims, transport=WLAN
+D/DNC-1: onPreferredTransportChanged: IMS preferred on WLAN
+D/DNC-1: onEvaluatePreferredTransport: IMS preferred on WLAN
+... mIsIwlanPreferred=true
+```
+
+`gsm.sys.volte.state` stays `0,1` and the internet PDN is unaffected.
+
+### New last gate
+
+`DataNetworkController` still holds **no IMS network request**: its request list contains only
+INTERNET requests, and it logs nothing from `onImsFeatureRegistered`/`onImsFeatureUnregistered`.
+`dumpsys activity services` shows the MMTEL feature is created and `READY`
+(`FeatureConnector: state=READY, capabilities={EMERGENCY_OVER_MMTEL}`,
+`ImsFeature: notifyCapabilitiesStatusChanged Capabilities = 7`), but that readiness never turns
+into an IMS data request inside DNC — so there is still nothing for the (now correct) WLAN
+preferred transport to act on. That is the next thing to instrument.

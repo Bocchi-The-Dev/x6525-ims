@@ -18,3 +18,4 @@ overlay/out/*.flat/
 modules/out/
 overlay/*.zip
 
+tools/android-13/android-all-13.jar
