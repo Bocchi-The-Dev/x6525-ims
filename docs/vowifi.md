@@ -165,3 +165,90 @@ adb shell 'logcat -d | grep -E "IMS_SRMI|IWLAN"'       # SrmiMgr not ready; IWLA
 adb shell service list | grep -c srmi                  # 0
 adb shell 'dumpsys isub | grep isWifiCallingEnabled'   # 1 (user setting is on)
 ```
+
+---
+
+## 2026-11-14: what actually blocks IWLAN (supersedes parts of §3)
+
+The SRMI HAL is **not** required to drive the modem. Three separate blockers were found, two fixed:
+
+### 1. `IImsRadio.notifyVoWifiEnable` works without SRMI (fixed knowledge)
+
+`urild` implements WFC control over RIL, and the vendor app never calls it:
+
+```sh
+# AIDL txn 54 = notifyVoWifiEnable(serial, enable); oneway, so Parcel(NULL) is normal
+su -c "service call vendor.unisoc.hardware.radio.ims.IImsRadio/slot1 54 i32 1 i32 1"
+# RIL-AT: AT> AT+VOWIFIEN=1
+# RIL-AT: AT< OK
+```
+
+So the CP accepts WFC enablement over AT. No SRMI, no missing vendor binary.
+
+### 2. The IWLAN services were not exported (fixed)
+
+The telephony stack (uid 1001) could not bind the app's IWLAN services:
+
+```
+W/ActivityManager: Permission Denial: Accessing service com.spreadtrum.ims/.IwlanDataService
+  from pid=..., uid=1001 that is not exported from uid 10219
+```
+
+`AndroidManifest.xml` declares `.IwlanDataService`, `.IwlanNetworkService` and
+`.IwlanQualifiedNetworksService` with `android:exported="false"`. On a GSI the framework must bind
+them from `com.android.phone`, so an IWLAN PDN could never be requested.
+`modules/patch-ims-exported.sh` flips only that attribute in the binary manifest (typed boolean,
+no size/offset changes), keeps the signature-level `BIND_TELEPHONY_*` permissions, and then hands
+the APK to `patch-ims.sh` for the dex fix and platform-key signing.
+
+Afterwards the denials are gone and `IwlanDataService` starts for the phone, and
+`transportType=WLAN registrationState` moves from `UNKNOWN` to `NOT_REG_OR_SEARCHING` (the
+`IwlanNetworkService` is now queryable).
+
+### 3. An IMS APN with the IWLAN bearer is required (fixed, with a caveat)
+
+This GSI's `apns-conf.xml` has **no `ims` APN at all** for 234/30 (only AU/BE/CH/DE/DK Lyca
+entries, and those are declared under mnc 26/33 with `mvno_type="spn"`). AOSP expects the IMS APN
+to carry the IWLAN bearer bit, otherwise IWLAN setup fails with `NO_SUITABLE_DATA_PROFILE`.
+
+Bearer bit values (`bit = networkType - 1`): LTE 13 -> 4096, IWLAN 18 -> 131072, NR 20 -> 524288.
+So LTE|NR = 528384 and LTE|NR|IWLAN = **659456**.
+
+```sh
+su -c 'content insert --uri content://telephony/carriers \
+  --bind numeric:s:23430 --bind mcc:s:234 --bind mnc:s:30 \
+  --bind name:s:"Lycamobile IMS" --bind apn:s:ims --bind type:s:ims \
+  --bind protocol:s:IPV4V6 --bind roaming_protocol:s:IPV4V6 \
+  --bind network_type_bitmask:i:659456 --bind carrier_editable:i:0 --bind edited:i:1'
+```
+
+Caveat: using the data APN (`data.lycamobile.co.uk`) for the IMS APN **breaks VoLTE** (the LTE IMS
+PDN is rejected and `gsm.sys.volte.state` drops to `0,0`). `apn=ims` keeps VoLTE at `0,1`.
+
+### 4. Still open
+
+With all three fixed, `IwlanDataService` is bound and startable, the APN carries the IWLAN bearer,
+`carrier_wfc_ims_available_bool` is forced true on the SIM slot, and `isWifiCallingEnabled=1`, but
+`DataNetworkController` still never places an IMS data request on the WLAN transport, so no
+`setupDataCall` reaches `IwlanDataService` and `gsm.sys.vowifi.state` stays `0,0`. The next thing
+to instrument is `DataNetworkController`'s preferred-transport evaluation
+(`EVALUATE_PREFERRED_TRANSPORT`) and the `AccessNetworksManager` decision, which is what turns a
+connected Wi-Fi network into a WLAN IMS network request.
+
+### Dead end: the SRMI shim
+
+A small Java shim was built that registers
+`vendor.unisoc.frameworks.srmi.ISrmiManager/default` via `app_process`. It cannot work:
+servicemanager only resolves "declared" names (containing `/`) that appear in the **device** VINTF
+manifest, and a system-partition module can only contribute to `/system_ext/etc/vintf`, which is a
+**framework** manifest:
+
+```
+E/servicemanager: VINTF parse error: Cannot add manifest fragment
+  /system_ext/etc/vintf/manifest/srmi_shim.xml: Cannot add a device manifest to a framework manifest
+E/servicemanager: NULL VINTF MANIFEST!: framework
+```
+
+That invalid fragment takes down HAL lookups globally (`netd`, `audioserver`, …) and boot-loops the
+device, so it was removed. The shim and its launcher were dropped as well: with the registered
+service still resolving to `mISrmiManager is null`, it bought nothing.
