@@ -129,8 +129,10 @@ ensure_privapp_logging() {
 # a superset of the ones seen on PHH, TrebleDroid, AOSP/Langsdorff and vendor
 # GSIs; anything else matching an "ims" pattern is only logged, so a new GSI
 # shows up in logcat instead of silently losing MmTel.
-IMS_OVERLAY_OURS="org.buffy.treble.overlay.sprdims.framework org.buffy.treble.overlay.sprdims.telephony"
-IMS_OVERLAY_CONFLICTS="com.android.overlay.imsstack_telephony com.langsdorff.overlay.ims_telephony me.phh.treble.overlay.flossims_telephony me.phh.treble.overlay.mtkims_telephony me.phh.treble.overlay.cafims_telephony me.phh.treble.overlay.slsiims_telephony me.phh.treble.overlay.hwims_telephony me.phh.treble.overlay.sprdims_telephony org.lineageos.overlay.ims_telephony"
+# Ours plus the PHH Spreadtrum overlay, which points MmTel at the same app; it is
+# an ally, not a rival, and on PHH GSIs it is the one that does the binding.
+IMS_OVERLAY_OURS="org.buffy.treble.overlay.sprdims.framework org.buffy.treble.overlay.sprdims.telephony me.phh.treble.overlay.sprdims_telephony"
+IMS_OVERLAY_CONFLICTS="com.android.overlay.imsstack_telephony com.langsdorff.overlay.ims_telephony me.phh.treble.overlay.flossims_telephony me.phh.treble.overlay.mtkims_telephony me.phh.treble.overlay.cafims_telephony me.phh.treble.overlay.slsiims_telephony me.phh.treble.overlay.hwims_telephony org.lineageos.overlay.ims_telephony"
 
 overlay_list() {
     # Only state-prefixed lines are overlays; bare lines are target packages.
@@ -196,7 +198,9 @@ reconcile_overlays() {
 # nothing can bring up, which is worse than leaving it alone. That is the exact
 # situation on a build with no SRMI and no alternate data service, so the answer
 # there is "not worthwhile": no stub, no override.
-SRMI_SERVICE=vendor.unisoc.frameworks.srmi.ISrmiManager/default
+# Two generations exist: the AIDL manager used by IMS v35 (Android 15) and the
+# legacy Java binder service used by IMS v33 (Android 13) + Srmi.apk.
+SRMI_SERVICES="vendor.unisoc.frameworks.srmi.ISrmiManager/default com.sprd.srmi.ISrmiService"
 QNS_KEY=carrier_qualified_networks_service_package_override_string
 WLAN_DATA_KEY=carrier_data_service_wlan_package_override_string
 QNS_STUB_OPT_OUT=${QNS_STUB_OPT_OUT:-/data/adb/sprdims_unified/disable_iwlan_stub}
@@ -204,14 +208,30 @@ QNS_STUB_FORCE=${QNS_STUB_FORCE:-/data/adb/sprdims_unified/force_iwlan_stub}
 
 srmi_present() {
     command -v service >/dev/null 2>&1 || return 1
-    service list 2>/dev/null | grep -q "$SRMI_SERVICE"
+    _list=$(service list 2>/dev/null) || return 1
+    for _svc in $SRMI_SERVICES; do
+        case "$_list" in *"$_svc"*) return 0 ;; esac
+    done
+    return 1
 }
 
-# Read a carrier-config string for slot 0 (the same value telephony uses when no
-# per-slot override is set).
+# Read a carrier-config string. `get-value` takes no -p (that is a set-value
+# flag), prints "key  TYPE  \"value\"", and fails with "No valid subscription"
+# on a slot with no SIM, so try each slot and use the first that answers.
 cc_value() {
     command -v cmd >/dev/null 2>&1 || return 1
-    cmd phone cc get-value -s 0 -p "$1" 2>/dev/null | tr -d '\r' | head -1
+    for _slot in 0 1 2; do
+        _out=$(cmd phone cc get-value -s "$_slot" "$1" 2>/dev/null | tr -d '\r')
+        case "$_out" in
+            *\"*\"*)
+                _val=${_out#*\"}
+                _val=${_val%%\"*}
+                printf '%s\n' "$_val"
+                return 0
+                ;;
+        esac
+    done
+    return 1
 }
 
 # Is there a WLAN IMS data service that can build a tunnel without SRMI?

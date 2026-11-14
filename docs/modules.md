@@ -16,7 +16,7 @@ them into the module tree and zips it.
 
 ```
 modules/sprdims_unified/
-├── module.prop                                id=sprdims_unified, versionCode=1
+├── module.prop                                id=sprdims_unified, versionCode=6
 ├── customize.sh                               installer: preflight checks, disables rival
 │                                              IMS overlays, enables ours
 ├── common.sh                                  shared probing: is_unisoc(), sepolicy, overlays,
@@ -29,6 +29,7 @@ modules/sprdims_unified/
     ├── system_ext/
     │   ├── priv-app/ims/ims.apk               com.spreadtrum.ims v15 (Android 15 build)
     │   ├── etc/permissions/com.spreadtrum.ims.xml   privileged-permission allowlist
+│   ├── etc/permissions/privapp-permissions-unisoc-ims-exempt.xml   allow-in-power-save
     │   ├── etc/init/ims_bridged.rc             init service definition
     │   ├── bin/ims_bridged                     the imsbr daemon
     │   └── lib{,64}/libimsbrd.so               its helper library
@@ -51,7 +52,7 @@ table in `README.md`.
 ## Build
 
 ```sh
-sh modules/build-unified.sh        # rebuilds the overlays, refreshes the tree, writes modules/out/sprdims_unified-v2.0.zip
+sh modules/build-unified.sh        # rebuilds the overlays, refreshes the tree, writes modules/out/sprdims_unified-v3.2.zip
 ```
 
 Requires the Android build-tools and platform-33 `android.jar` that `overlay/build.sh`
@@ -60,8 +61,8 @@ already needs. `modules/out/` is gitignored.
 ## Install
 
 ```sh
-adb push modules/out/sprdims_unified-v2.0.zip /data/local/tmp/
-adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v2.0.zip"
+adb push modules/out/sprdims_unified-v3.2.zip /data/local/tmp/
+adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v3.2.zip"
 # if the old modules are still present, retire them so only one copy of each file wins:
 adb shell su -c "touch /data/adb/modules/FOXXD_A67L_CallFix/remove \
                        /data/adb/modules/sprdims_overlay/remove"
@@ -149,6 +150,48 @@ with spaces (identical byte length), the dex `signature`/`checksum` fields are r
 and the APK is re-signed with the **AOSP test platform key** that the original already
 uses, so its privileged permissions still apply. `modules/build-unified.sh` runs it
 automatically and ships the patched APK.
+
+## Android 13 IMS APK: opt-in, `IMS_A13=1`
+
+The default build ships the Android 15 app (v35), which is the one that registers VoLTE on
+current GSIs. The Android 13 app from the X6528B (Hot 40i) XOS 13 dump is kept as an
+experiment because it is the same generation as the Smart 8 firmware:
+
+```sh
+IMS_A13=1 sh modules/build-unified.sh   # needs modules/ims-13.apk + unisoc_ims_common.dex
+```
+
+That build also switches on the legacy SRMI payload (`Srmi.apk`, `libsrmi*.so`,
+`srmi_proxyd`), whose service (`com.spreadtrum.ims` v33) wants
+`com.sprd.srmi.ISrmiService`. Note this SRMI generation is only used for RCS / IMS data
+channel, not Wi-Fi calling — see `vowifi.md`.
+
+What `modules/patch-ims.sh` does to the A13 APK, and why each step was needed (each one
+was found by a crash on device, in this order):
+
+1. **Drop `android:sharedUserId`.** The GSI platform certificate differs from the key this
+   APK was signed with, so a shared uid is a signature mismatch and the package is
+   rejected outright. `android:persistent` goes too: a persistent app that crashes is
+   restarted in a tight loop.
+2. **Add the 15 `uses-permission` entries the vendor build had granted through its
+   privapp allowlist** (`WAKE_LOCK`, `READ_PRIVILEGED_PHONE_STATE`, …). Without
+   `WAKE_LOCK` the app dies in `ImsApp.onCreate` with `SecurityException`.
+3. **Route the privileged calls through `com.spreadtrum.ims.GSIHack`.** The app calls
+   `ServiceManager.addService`, `SystemProperties.set` (`gsm.sys.*`),
+   `ImsManager.updateImsServiceConfig` and sends `com.android.ims.IMS_SERVICE_UP`. All four
+   are denied for a plain app uid (`App UIDs cannot add services`, `not allowed to send
+   broadcast …`), so each call site is rewritten to a static helper that catches the denial
+   and logs it instead of dying. The helper is smali in the decoded tree (`.a13x/`).
+4. **Merge `unisoc_ims_common.jar` as `classes2.dex`**, needed for the A13 app's
+   `com.android.unisoc.*` references.
+
+State of that path: with 1–4 applied the app gets past `sharedUserId`, `persistent`,
+`BackgroundServiceStartNotAllowedException`, `WAKE_LOCK` and the `IMS_SERVICE_UP`
+broadcast, and then stops on
+`NoClassDefFoundError: com.android.unisoc.telephony.RadioInteractor`, which lives in the
+dump's `system/system/framework/radio_interactor_common.jar`. That jar (plus the 138
+`vendor/unisoc/hardware/radio/*` AIDL classes, which no dump jar provides) is the remaining
+gap. The default build is unaffected either way.
 
 ## Rollback
 

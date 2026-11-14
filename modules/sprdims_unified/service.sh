@@ -22,6 +22,15 @@ sleep 3
 
 log_msg "service: start ($(getprop ro.build.version.release) / SDK $(getprop ro.build.version.sdk))"
 
+# Belt and braces for the sysconfig allow-in-power-save entry: an exempt app is
+# allowed to start its adapter service from Application.onCreate(). Without it
+# ImsApp throws BackgroundServiceStartNotAllowedException and crash loops.
+if is_unisoc; then
+    for pkg in com.spreadtrum.ims com.sprd.srmi; do
+        cmd deviceidle whitelist "+$pkg" >/dev/null 2>&1 && log_msg "service: power-save exemption -> $pkg"
+    done
+fi
+
 if is_unisoc; then
     UNISOC=1
 else
@@ -88,6 +97,31 @@ if [ "$UNISOC" = "1" ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# SRMI proxy daemon (legacy Unisoc SRMI used by the Android 13 IMS app)
+# ---------------------------------------------------------------------------
+# srmi_proxyd owns /dev/spipe_lte15 and the srmi unix socket; the persistent
+# com.sprd.srmi app only serves ISrmiService while its proxy is up. init would
+# start it from system_ext/etc/init/srmi_proxyd.rc, but init parses rc files
+# before module mounts exist, so start it here instead.
+if [ "$UNISOC" = "1" ]; then
+    if pidof srmi_proxyd >/dev/null 2>&1; then
+        log_msg "service: srmi_proxyd already running"
+    elif [ ! -x /system/system_ext/bin/srmi_proxyd ]; then
+        log_msg "service: srmi_proxyd not in payload"
+    elif [ ! -c /dev/spipe_lte15 ]; then
+        log_msg "service: srmi_proxyd not started - /dev/spipe_lte15 missing"
+    else
+        nohup /system/system_ext/bin/srmi_proxyd >/dev/null 2>&1 &
+        sleep 1
+        if pidof srmi_proxyd >/dev/null 2>&1; then
+            log_msg "service: srmi_proxyd started, srmi=$( srmi_present && echo present || echo missing )"
+        else
+            log_msg "service: srmi_proxyd exited immediately"
+        fi
+    fi
+fi
+
+# ---------------------------------------------------------------------------
 # Wi-Fi Calling / IWLAN qualified-networks stub
 # ---------------------------------------------------------------------------
 # Only applied when the vendor IwlanQualifiedNetworksService actually cannot
@@ -120,7 +154,7 @@ if [ "$UNISOC" = "1" ]; then
         fi
         if command -v cmd >/dev/null 2>&1; then
             for slot in 0 1 2; do
-                cur=$(cmd phone cc get-value -s "$slot" -p "$QNS_KEY" 2>/dev/null)
+                cur=$(cmd phone cc get-value -s "$slot" "$QNS_KEY" 2>/dev/null)
                 case "$cur" in
                     *org.buffy.iwlanqns*)
                         cmd phone cc set-value -s "$slot" -p "$QNS_KEY" "" >/dev/null 2>&1

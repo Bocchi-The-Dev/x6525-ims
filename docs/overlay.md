@@ -82,8 +82,8 @@ They ship inside the merged module `sprdims_unified` (see
 
 ```sh
 sh modules/build-unified.sh
-adb push modules/out/sprdims_unified-v2.0.zip /data/local/tmp/
-adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v2.0.zip"
+adb push modules/out/sprdims_unified-v3.2.zip /data/local/tmp/
+adb shell su -c "/data/adb/ksud module install /data/local/tmp/sprdims_unified-v3.2.zip"
 adb reboot
 ```
 

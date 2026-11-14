@@ -85,10 +85,29 @@ chmod 0644 "$MODPATH/common.sh" 2>/dev/null
 chmod 0755 "$MODPATH/system/system_ext/bin/ims_bridged" 2>/dev/null
 chmod 0644 "$MODPATH/system/system_ext/lib/libimsbrd.so" 2>/dev/null
 chmod 0644 "$MODPATH/system/system_ext/lib64/libimsbrd.so" 2>/dev/null
+chmod 0755 "$MODPATH/system/system_ext/bin/srmi_proxyd" 2>/dev/null
+chmod 0644 "$MODPATH/system/system_ext/lib/libsrmi.so" 2>/dev/null
+chmod 0644 "$MODPATH/system/system_ext/lib/libsrmi_jni.so" 2>/dev/null
+chmod 0644 "$MODPATH/system/system_ext/lib64/libsrmi.so" 2>/dev/null
+chmod 0644 "$MODPATH/system/system_ext/lib64/libsrmi_jni.so" 2>/dev/null
+
+# SRMI needs the modem shared-pipe node; without it srmi_proxyd cannot open a
+# channel to the modem and VoWiFi has nothing to tunnel through.
+if [ -c /dev/spipe_lte15 ]; then
+    ui_print " SRMI modem pipe: /dev/spipe_lte15 present"
+else
+    ui_print " SRMI modem pipe: /dev/spipe_lte15 missing"
+    ui_print "  srmi_proxyd will not start; VoLTE is unaffected."
+fi
 
 # Android 15+ caches the parsed system_ext package. Drop any stale IMS entry
 # so the freshly mounted APK is picked up on the next boot.
 find /data/system/package_cache -maxdepth 2 -name 'ims-*' -delete 2>/dev/null
+find /data/system/package_cache -maxdepth 2 -name 'Srmi-*' -delete 2>/dev/null
+# The bundled APK is the Android 13 build (versionCode 33), i.e. a downgrade
+# from the 15-branded one on devices that had a newer IMS firmware installed.
+# PMS keeps the old parsed copy keyed by path, so drop it to force a rescan.
+rm -f /data/system/package_cache/*/com.spreadtrum.ims* 2>/dev/null
 
 # Some GSIs ship a competing IMS stack (com.android.imsstack, PHH floss/mtk/
 # caf/slsi/hw overlays, vendor overlays) whose RRO forces config_ims_mmtel_package

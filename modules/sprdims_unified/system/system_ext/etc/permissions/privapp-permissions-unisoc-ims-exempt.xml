@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Stock Unisoc builds give com.spreadtrum.ims its own power-save exemption, so
+  ImsApp.onCreate() may start ImsAdapterService unconditionally. On a GSI the
+  app is a normal cached process at that moment and Android 12+ rejects it:
+
+    android.app.BackgroundServiceStartNotAllowedException: Not allowed to start
+    service Intent { cmp=com.spreadtrum.ims/.ImsAdapterService }: app is in
+    background
+
+  ImsApp then throws, the process is killed, and ActivityManager keeps rebinding
+  it, so IMS never comes up and gsm.sys.volte.state stays empty. Being exempt
+  from power save puts the app in APP_START_MODE_NORMAL, which allows the start.
+-->
+<permissions>
+    <allow-in-power-save package="com.spreadtrum.ims" />
+    <allow-in-power-save package="com.sprd.srmi" />
+</permissions>

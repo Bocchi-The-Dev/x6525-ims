@@ -521,3 +521,125 @@ GSI or this module can.
 
 Final state: `gsm.sys.volte.state=0,1`, `gsm.sys.vowifi.state=0,0`, AP-assisted, all WLAN
 overrides cleared.
+
+---
+
+## 2026-11-14 (final, corrected): SRMI is not on the IWLAN path
+
+§5 above assumed the missing SRMI manager was what stopped WFC. Measured against the APK, that
+assumption is wrong, so it is worth writing down before anyone spends another day on a shim.
+
+**What the shipped app actually uses SRMI for.** Class references in the `com.spreadtrum.ims`
+v35 dex, counted per package:
+
+| package | SRMI references |
+|---|---|
+| `com/spreadtrum/ims/srmi/rcs/` | 112 |
+| `com/spreadtrum/ims/srmi/imsdc/` | 39 |
+| `IwlanDataService`, `IwlanNetworkService`, `IwlanQualifiedNetworksService` | **0** |
+
+SRMI in this app is the RCS bootstrap and IMS data-channel transport. The Wi-Fi calling services
+never touch it; they hand the tunnel to the framework's IWLAN data service instead, which is the
+half that works (`IImsRadio.notifyVoWifiEnable` over RIL 8084, see the section above). The
+`SrmiMgr do not ready` message therefore explains a failed RCS/IMS-DC startup, not VoWiFi.
+
+**The two SRMI generations are different APIs, not different versions.** That also rules out
+bolting the Android 13 pieces onto the Android 15 app:
+
+| generation | interface | shape |
+|---|---|---|
+| Android 13 (`Srmi.apk`, SRMI 2020-03-26, Hot 40i `system_ext`) | `com.sprd.srmi.ISrmiService`, a Java binder registered by a persistent system-uid app | raw TLV buffers: `create(String,int)`, `allocTxMessage`, `putByteExtra`/`putIntExtra`/`putStringExtra`, `sendTxMessage`, `getTLV`, `freeRxMessage`, `destroy` |
+| Android 15 (IMS v35 expects) | `vendor.unisoc.frameworks.srmi.ISrmiManager/default`, an AIDL vendor service absent from this firmware | channels + callbacks: `createSrmiChannelWithCb` → `ISrmiChannel`, `destroySrmiChannel`, `ISrmiCallback` |
+
+A bridge is buildable in principle — a root-registered binder service (an app UID cannot add
+services; the legacy stack fails exactly there with `App UIDs cannot add services`) that accepts
+`createSrmiChannelWithCb` and drives the legacy TLV calls. But per the table above, the only
+thing it would restore is RCS and IMS-DC. VoWiFi would still stop at the ePDG, which is where it
+actually stops today.
+
+**Vendor evidence for where vendor VoWiFi really lives.** A Nokia C12 (Unisoc) platform tree
+contains, next to the IMS app, a *separate* component:
+
+```xml
+<!-- vendor/NokiaC12/frameworks/base/data/etc/com.spreadtrum.vowifi.xml -->
+<privapp-permissions package="com.spreadtrum.vowifi">
+    ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE,
+    ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, READ_PRIVILEGED_PHONE_STATE
+</privapp-permissions>
+<privapp-permissions package="com.spreadtrum.vowifi.conf">READ_PRIVILEGED_PHONE_STATE</privapp-permissions>
+<allow-in-power-save package="com.spreadtrum.vowifi" />
+```
+
+`com.sprd.ImsConnectionManager` (`READ_PRECISE_PHONE_STATE`) and Unisoc's own
+`UniCarrierConfigManager` keys (`show_vowifi_icon_int`, `support_vowifi_mms`,
+`support_vowifi_ecall`, `deregister_vowifi_before_ecall`, `synchronous_setting_for_wfc_volte`,
+`carrier_wfc_supports_ims_preferred_bool`) belong to the same layer. Neither APK is in our
+dumps, and the Hot 40i carries only `vendor/etc/init/vowifi.rc` — the whitelist property
+triggers (`persist.sys.vowifi.whitelist=true` → `persist.dbg.wfc_avail_ovr=1`,
+`persist.sys.vowifi.lab.sim`) with no app behind them.
+
+Unisoc's hardware guide adds the last piece of context: on UMS9230 a UART is documented as
+reserved for low-power VoWiFi to the WCN chip (UMW2652). Everything points the same way — WFC in
+this platform family is carried by vendor firmware we do not have, not by anything a GSI module
+can install.
+
+---
+
+## 2026-11-14 (final): SRMI measured — it is not on the IWLAN path
+
+§5 above assumed that porting the SRMI HAL was the fix. Measuring the shipped
+`com.spreadtrum.ims` (v35) dex says otherwise: SRMI is an **RCS / IMS data-channel**
+dependency, and the Wi-Fi calling services never touch it.
+
+Where the app references SRMI (class references in `classes.dex`):
+
+| package | references |
+|---|---|
+| `com/spreadtrum/ims/srmi/rcs/` | 112 |
+| `com/spreadtrum/ims/srmi/imsdc/` | 39 |
+| `IwlanDataService`, `IwlanNetworkService`, `IwlanQualifiedNetworksService` | **0** |
+
+The two SRMI generations are also different APIs, not two builds of one:
+
+| generation | interface | shape |
+|---|---|---|
+| Android 13 (`Srmi.apk`, 2020-03-26) | `com.sprd.srmi.ISrmiService`, Java binder, registered by a persistent app — which needs system uid, and the service manager refuses it (`App UIDs cannot add services`) | message buffers: `create(String,int)`, `allocTxMessage`, `putByteExtra`/`putIntExtra`/`putStringExtra`, `sendTxMessage`, `getTLV`, `freeRxMessage`, `destroy` |
+| Android 15 (what IMS v35 asks for) | `vendor.unisoc.frameworks.srmi.ISrmiManager/default`, AIDL, vendor-side, missing from this firmware | channels + callbacks: `createSrmiChannelWithCb(...)` → `ISrmiChannel`, `destroySrmiChannel`, `ISrmiCallback` |
+
+A bridge is therefore buildable in principle — a root-registered `ISrmiManager` that
+translates channel operations onto the legacy TLV calls — but the payoff would be RCS
+bootstrap and IMS-DC, **not VoWiFi**, because nothing on the `Iwlan*` path calls SRMI in
+the first place. That closes §5 item 1 and item 2 as VoWiFi fixes.
+
+### What the vendor tree does instead
+
+A partial Nokia C12 (Unisoc) platform tree (`platform/vendor/NokiaC12/`) shows Unisoc
+ships **two** IMS-side packages, not one:
+
+* `com.spreadtrum.vowifi` + `com.spreadtrum.vowifi.conf`, declared in
+  `frameworks/base/data/etc/com.spreadtrum.vowifi.xml` with only
+  `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `ACCESS_FINE_LOCATION`,
+  `ACCESS_COARSE_LOCATION`, `READ_PRIVILEGED_PHONE_STATE` and `allow-in-power-save`.
+  This is the dedicated vendor VoWiFi app; it is absent from every dump we hold, and the
+  Hot 40i image ships only `vendor/etc/init/vowifi.rc` (the property triggers below).
+* `com.sprd.ImsConnectionManager`, needing only `READ_PRECISE_PHONE_STATE`.
+
+The same tree carries `android/telephony/UniCarrierConfigManager.java`, the vendor
+carrier-config namespace the app reads: `show_vowifi_icon_int`, `support_vowifi_mms`,
+`support_vowifi_ecall`, `ecall_on_vowifi_first`, `deregister_vowifi_before_ecall`,
+`deregister_vowifi_when_cellular_preffered`, `synchronous_setting_for_wfc_volte`,
+`carrier_wfc_supports_ims_preferred_bool`, plus OEM EAP Wi-Fi keys. Useful if a future
+device gets as far as an active WFC tunnel; none of it substitutes for the ePDG.
+
+`vendor/etc/init/vowifi.rc` (from the X6528B dump) is the supported way to force
+availability, rather than fighting CarrierConfig:
+
+```
+on property:persist.sys.vowifi.whitelist=true   -> setprop persist.dbg.wfc_avail_ovr 1
+on property:persist.sys.vowifi.lab.sim=true     -> setprop persist.dbg.wfc_avail_ovr 1
+                                              (both false) -> setprop persist.dbg.wfc_avail_ovr 0
+```
+
+On this device the override was already `1` at the time of the ePDG tests, so the
+conclusion of the previous section stands unchanged: the framework side is willing, the
+network is not.

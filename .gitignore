@@ -19,3 +19,17 @@ modules/out/
 overlay/*.zip
 
 tools/android-13/android-all-13.jar
+
+# Scratch working trees from dump / APK analysis (kept on disk, never committed).
+.a13/
+.a13x/
+.aosp/
+.jars/
+.srmi/
+.tmp-x6528b/
+.tmp-*.jar
+
+# APK payloads sourced from a dump stay out of git, like modules/**/*.apk.
+modules/*.dex
+ims.apk
+ims_bridged
