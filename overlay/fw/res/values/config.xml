@@ -11,6 +11,12 @@
          ImsConfigImpl.isVoWiFiEnabledByBoard() reads android.R.bool.config_deviceSupportsHighPerfTransitions. -->
     <bool name="config_deviceSupportsHighPerfTransitions">true</bool>
 
+    <!-- Only check the target transport's registration/VoPS on IWLAN handover when this is on.
+         Turning it off lets an existing IMS PDN hand over to WLAN even though the WLAN transport
+         cannot report in-service before the ePDG tunnel exists (it is the tunnel's precondition).
+         This is what breaks the bootstrap loop without patching the framework. -->
+    <bool name="config_enhanced_iwlan_handover_check">false</bool>
+
     <!-- Legacy key still consulted by older vendor stacks and some GSIs. -->
     <string name="config_ims_package" translatable="false">com.spreadtrum.ims</string>
 </resources>

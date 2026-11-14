@@ -34,6 +34,7 @@ public class QnsService extends QualifiedNetworksService {
     private ConnectivityManager mConnectivityManager;
     private ConnectivityManager.NetworkCallback mImsCallback;
     private boolean mImsRequested;
+    private volatile boolean mImsNetworkUp;
 
     @Override
     public void onCreate() {
@@ -60,16 +61,19 @@ public class QnsService extends QualifiedNetworksService {
                 @Override
                 public void onAvailable(Network network) {
                     Log.i(TAG, "IMS network available: " + network);
+                    mImsNetworkUp = true;
                 }
 
                 @Override
                 public void onLost(Network network) {
                     Log.i(TAG, "IMS network lost: " + network);
+                    mImsNetworkUp = false;
                 }
 
                 @Override
                 public void onUnavailable() {
                     Log.i(TAG, "IMS network unavailable");
+                    mImsNetworkUp = false;
                 }
             };
             try {
@@ -117,14 +121,19 @@ public class QnsService extends QualifiedNetworksService {
         void evaluate() {
             final boolean wifi = isWifiConnected();
             final boolean wfc = isWfcEnabled();
-            final String state = "wifi=" + wifi + ",wfc=" + wfc;
+            final boolean imsUp = mImsNetworkUp;
+            final String state = "wifi=" + wifi + ",wfc=" + wfc + ",imsUp=" + imsUp;
             if (!state.equals(mLastState)) {
                 Log.i(TAG, "evaluate: " + state);
                 mLastState = state;
             }
+            // Order matters. The IMS PDN has to exist on cellular first: DataNetworkController
+            // refuses to create a network on the WLAN transport while the WLAN registration state
+            // is out of service, and that state can only become in-service after the ePDG tunnel
+            // exists. So advertise IWLAN only once the cellular IMS network is up, which makes the
+            // framework hand that network over to WLAN instead of trying to create it there.
             List<Integer> networks = new ArrayList<>();
-            if (wifi && wfc) {
-                // IWLAN first, cellular as the handover fallback.
+            if (wifi && wfc && imsUp) {
                 networks.add(AccessNetworkConstants.AccessNetworkType.IWLAN);
                 networks.add(AccessNetworkConstants.AccessNetworkType.EUTRAN);
             }

@@ -356,3 +356,64 @@ report the WLAN transport as in service (or bring up the tunnel) for the framewo
 Operational note: PackageManager does not notice a changed system_ext APK unless the version code
 changes. Bump `versionCode` in `qns/AndroidManifest.xml` and clear `/data/system/package_cache/*`
 when shipping a new QNS build (the app is then re-scanned at the next boot).
+
+---
+
+## 2026-11-14 (cont.): breaking the bootstrap loop, and where it now stops
+
+The WLAN registration check that blocked the IMS request only applies to *creating* a network on
+WLAN. Handing an existing one over is a different path (`evaluateDataNetworkHandover`), and it
+only checks the target transport when the framework resource
+`config_enhanced_iwlan_handover_check` is true. Our framework RRO now sets it false, so the
+sequence becomes:
+
+1. `org.buffy.iwlanqns` reports no qualified networks, so the IMS APN stays on WWAN, and its
+   `NET_CAPABILITY_IMS` request is satisfied on cellular: `Creating data network on WWAN with
+   [DataProfile: Lycamobile IMS, 3635, ims ...]` → `seth_lte9`, cid 2, IPv6, success.
+2. Once that network is up (`onAvailable`), the app starts reporting `[IWLAN, EUTRAN]`.
+3. `DataNetworkController` hands the IMS PDN over instead of recreating it:
+
+```
+evaluateDataNetworkHandover: source=EUTRAN, target=UNKNOWN ... Did not find matching rule.
+tryHandoverDataNetwork: DATA_HANDOVER, allowed reason NORMAL
+Start handover [DataNetwork: DN-102-C, ims, state=ConnectedState] to WLAN
+D/DSM-C-1: startHandover / onHandoverStarted resultCode = 1
+```
+
+4. The framework finally calls the vendor service:
+
+```
+I/am_proc_start: com.spreadtrum.ims/com.spreadtrum.ims.IwlanDataService
+D/IwlanDataService: setupDataCall 1callback:...
+D/IwlanDataService: setupDataCall, apnTypeBitmask:64      # 64 = TYPE_IMS
+```
+
+### Where it stops now
+
+The vendor data service accepts `setupDataCall`, then asks SRMI to create the tunnel and blocks:
+
+```
+D/[IMS_SRMI] SrmiMsg: Maybe send the msg: 13
+W/[IMS_SRMI] SrmiChannel(CMCP_CPAP): SrmiMgr do not ready, can not process the other cmds.
+```
+
+No `DataServiceCallback` reply follows, no tunnel interface appears, `vowifi.state` stays `0,0`,
+VoLTE stays `0,1`. So the ePDG tunnel itself is created *inside the vendor app through SRMI* — this
+is the same missing HAL, now at the last step instead of the first.
+
+### Legacy mode tested and ruled out
+
+Setting `ro.telephony.iwlan_operation_mode=legacy` (modem-owned IWLAN, no AP data service) and
+restarting the phone: no IWLAN RAT was ever reported and the WLAN registration stayed
+`NOT_REG_OR_SEARCHING`, so this Unisoc modem does not implement IWLAN in the CP. Reverted to
+`AP-assisted`.
+
+### Remaining portable option
+
+Everything up to `setupDataCall` is now portable (RRO bool + one privileged helper app + carrier
+config override, no framework patches). The only vendor-specific piece left is the tunnel
+implementation. AOSP's own open-source `packages/services/Iwlan` does that in the AP with
+IKEv2/IpSecManager and needs no SRMI; pointing
+`carrier_data_service_wlan_package_override_string` /
+`carrier_network_service_wlan_class_override_string` at it would replace the SRMI-gated
+implementation on any GSI that keeps the standard carrier config keys.
