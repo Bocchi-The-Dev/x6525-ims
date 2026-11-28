@@ -293,5 +293,12 @@ init (zygote/system_server)
 * `ImsAdapterService` needs `BIND_IMS_SERVICE` from the caller (telephony) and the
   caller needs the `ImsService` intent filter — both present, so binding works on
   a clean GSI as soon as the package is installed and the gate passes.
+* Android 16 dropped `com.android.internal.telephony.metrics.TelephonyMetrics` from
+  the boot classpath (it is in neither `telephony-common.jar` nor `framework.jar`), and
+  this APK resolves it in `ImsRadioInterface.<init>`, so it dies with
+  `NoClassDefFoundError` before `onCreate` and is then deferred for 30 minutes.
+  `modules/add-ims-metrics-stub.sh` appends a no-op copy as the next free `classesN.dex`;
+  where the platform still ships the real class, the boot classpath wins, so the stub is
+  safe on every release.
 * The `RILRequest.uau` file is harmless at runtime; it is just a leaked build
   artifact.

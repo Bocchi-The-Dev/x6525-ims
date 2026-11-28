@@ -130,10 +130,14 @@ fi
 
 # Second, GSI-independent path for the same binding: the per-subscription
 # carrier config override. Applied now so the very first boot already has it.
-if is_unisoc && bind_mmtel_via_carrier_config; then
-    ui_print " MmTel also bound via carrier config (independent of the overlay)."
-else
-    ui_print " Carrier-config binding skipped; the overlay carries the binding."
+if is_unisoc; then
+    if bind_mmtel_via_carrier_config; then
+        ui_print " MmTel also bound via carrier config (independent of the overlay)."
+    elif [ "$CC_DENIED" = "1" ]; then
+        ui_print " Carrier-config overrides need a non-user ROM; the overlay carries the binding."
+    else
+        ui_print " Carrier-config binding skipped; the overlay carries the binding."
+    fi
 fi
 
 ui_print " Notes:"

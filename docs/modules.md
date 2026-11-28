@@ -216,11 +216,19 @@ first two are deliberately redundant:
    `config_ims_mmtel_package` to `com.spreadtrum.ims`. This is the primary path, but it
    only lands if the GSI's phone APK still declares that resource and the overlay has
    been scanned.
-2. **Carrier config override**, applied at install and every boot:
-   `config_ims_mmtel_package_override_string` (and the legacy
+2. **Carrier config override**, applied at install and every boot *where the ROM allows
+   it*: `config_ims_mmtel_package_override_string` (and the legacy
    `config_ims_package_override_string`) set per subscription on slots 0-2. AOSP honours
    these independently of any overlay, so the binding survives a GSI whose phone overlay
    surface differs. Overrides are keyed by subscription, hence the re-apply on each boot.
+   The write half is gated in `TelephonyShellCommand`: `cc` is root **on a non-user
+   build** only (`!UserHandle.isSameApp(uid, ROOT_UID) || TelephonyUtils.IS_USER` →
+   `cc: Permission denied.`, exit 255). A production GSI (`ro.build.type=user`, as on the
+   X6525) refuses every UID, root included, so there the RRO is the only binding. The
+   module detects the gate once, logs it, and skips the overrides instead of repeating
+   six refused calls every boot. Reads fall back to `dumpsys carrier_config`, which is not
+   gated — `wlan_tunnel_possible()` needs one of those values to decide whether the IWLAN
+   stub is worth installing.
 3. **PHH/TrebleDroid IMS selector**: `persist.sys.phh.ims.caf|floss|sec` are forced to
    `false` **only when those properties exist**, so a PHH GSI does not mount its own IMS
    implementation over the vendor app. On any other GSI the function returns immediately.

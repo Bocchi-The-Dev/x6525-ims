@@ -58,10 +58,17 @@ PY
     done
 fi
 
-if [ -f "$IMS_SRC" ]; then
-    sh "$HERE/patch-ims-exported.sh" "$IMS_SRC" "$OUT/ims-patched.apk" >/dev/null
-    cp "$OUT/ims-patched.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
-fi
+[ -f "$IMS_SRC" ] || {
+    echo "no IMS APK at $IMS_SRC (put the vendor ims.apk at the repo root)" >&2
+    exit 1
+}
+# Android 16 dropped com.android.internal.telephony.metrics.TelephonyMetrics
+# from the boot classpath, and the Android 15 IMS app links against it in
+# ImsRadioInterface's constructor, so it dies with NoClassDefFoundError before
+# onCreate and never registers. Append a no-op stub for it (see the script).
+sh "$HERE/add-ims-metrics-stub.sh" "$OUT/ims-patched.apk" "$OUT/ims-stubbed.apk" >/dev/null
+mkdir -p "$SRC/system/system_ext/priv-app/ims"
+cp "$OUT/ims-stubbed.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
 
 # SRMI app for the legacy (Android 13) SRMI generation. It is signed with the
 # same platform key as the IMS APK, which is what lets it hold the signature

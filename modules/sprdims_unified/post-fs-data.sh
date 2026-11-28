@@ -26,6 +26,20 @@ ensure_privapp_logging
 
 if is_unisoc; then
     log_msg "post-fs-data: Unisoc platform ($(getprop ro.board.platform))"
+
+    # Framework VoLTE availability, set before zygote and therefore before
+    # com.android.phone reads it.
+    #
+    # ImsManager.isVolteEnabledByPlatform() needs the *carrier* config to report
+    # VoLTE available and provisioned. For an MVNO SIM (Lycamobile on EE, carrier
+    # id 2152 here) that is false, so the vendor IMS app reports no MmTel
+    # capability, never asks the modem to register, and gsm.sys.volte.state stays
+    # 0 - with the app itself running perfectly and no error anywhere. These are
+    # AOSP's own override properties for exactly this gate; measured on the X6525
+    # GSI, they are the difference between 0,0 and 0,1.
+    set_prop persist.dbg.volte_avail_ovr 1
+    set_prop persist.dbg.vt_avail_ovr 1
+    log_msg "post-fs-data: volte/vt availability overrides set"
 else
     log_msg "post-fs-data: non-Unisoc platform ($(getprop ro.board.platform)) - IMS actions deferred/skipped"
 fi

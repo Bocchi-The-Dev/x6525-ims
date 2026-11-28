@@ -145,6 +145,12 @@ overlay_installed() {
     overlay_list | grep -qx "$1"
 }
 
+# Enabled state as reported by `cmd overlay list` ("[x] pkg" vs "[ ] pkg").
+overlay_enabled() {
+    command -v cmd >/dev/null 2>&1 || return 1
+    cmd overlay list 2>/dev/null | grep -qE "^\[x\][[:space:]]*$1$"
+}
+
 pkg_installed() {
     command -v pm >/dev/null 2>&1 || return 1
     pm list packages 2>/dev/null | grep -qx "package:$1"
@@ -177,21 +183,29 @@ neutralise_phh_ims() {
 }
 
 # Enable ours, disable the known conflicting ones. Unknown "ims" overlays are
-# only reported.
+# only reported. Sets OVERLAYS_CHANGED=1 when this call actually moved an overlay
+# in or out, which is what the caller needs to know: the new state only reaches
+# a process that starts afterwards.
+OVERLAYS_CHANGED=0
 reconcile_overlays() {
     command -v cmd >/dev/null 2>&1 || return 1
+    OVERLAYS_CHANGED=0
 
     for _ov in $IMS_OVERLAY_CONFLICTS; do
-        if overlay_installed "$_ov"; then
-            cmd overlay disable "$_ov" 2>/dev/null
+        if overlay_installed "$_ov" && overlay_enabled "$_ov"; then
+            cmd overlay disable "$_ov" 2>/dev/null && OVERLAYS_CHANGED=1
             log_msg "overlay disabled: $_ov"
         fi
     done
 
     for _ov in $IMS_OVERLAY_OURS; do
         if overlay_installed "$_ov"; then
-            cmd overlay enable "$_ov" 2>/dev/null
-            log_msg "overlay enabled: $_ov"
+            if overlay_enabled "$_ov"; then
+                log_msg "overlay already enabled: $_ov"
+            else
+                cmd overlay enable "$_ov" 2>/dev/null && OVERLAYS_CHANGED=1
+                log_msg "overlay enabled: $_ov"
+            fi
         else
             log_msg "overlay pending scan: $_ov"
         fi
@@ -204,6 +218,28 @@ reconcile_overlays() {
             *) log_msg "overlay noticed (not touched): $_ov" ;;
         esac
     done
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Is the vendor IMS app bound as an ImsService?
+# ---------------------------------------------------------------------------
+# com.android.phone binds it through ImsResolver, so a ServiceRecord owned by
+# com.android.phone is the observable proof. Absent output means "not bound",
+# which is exactly what has to be fixed - except when dumpsys is unavailable, in
+# which case the caller must not act on a guess.
+ims_service_bound() {
+    command -v dumpsys >/dev/null 2>&1 || return 0
+    dumpsys activity services com.spreadtrum.ims 2>/dev/null | grep -q 'ServiceRecord'
+}
+
+# Restart the telephony process. ImsResolver reads config_ims_mmtel_package once,
+# when com.android.phone starts, and a late_start service always runs after that:
+# an overlay enabled here would otherwise only take effect on the next reboot.
+restart_phone_process() {
+    _pid=$(pidof com.android.phone 2>/dev/null)
+    [ -n "$_pid" ] || return 1
+    kill -9 $_pid 2>/dev/null || return 1
     return 0
 }
 
@@ -250,19 +286,79 @@ srmi_present() {
 # config override with the same effect, and that key exists on every Android
 # 13+ GSI regardless of how its resources are laid out. Setting both means the
 # binding survives a GSI whose phone overlay surface differs.
+#
+# The carrier-config half is gated by TelephonyShellCommand's cc command:
+#
+#   if (!UserHandle.isSameApp(Binder.getCallingUid(), Process.ROOT_UID)
+#           || TelephonyUtils.IS_USER) {
+#       getErrPrintWriter().println("cc: Permission denied.");
+#
+# That is root on a non-user build only. A production GSI - ro.build.type=user,
+# as on the X6525 - answers "cc: Permission denied." (exit 255) to every UID,
+# root included, so no override can be written there. There is no other write
+# path: on those ROMs the RRO is the binding. Reads do have a fallback, because
+# CarrierConfigLoader prints the effective bundles through dumpsys, which is not
+# gated - and wlan_tunnel_possible() has to read one of them to decide whether
+# the IWLAN stub is worth installing.
 IMS_CC_MMTEL_PKG=config_ims_mmtel_package_override_string
 IMS_CC_PKG=config_ims_package_override_string
 IMS_TARGET_PKG=com.spreadtrum.ims
+CC_DENIED=0
+
+# Is the carrier-config CLI usable at all? Sticky, so one denial stops the rest
+# of this process from repeating the same failed call for every slot and key,
+# and logged once with the reason.
+cc_available() {
+    [ "$CC_DENIED" = "1" ] && return 1
+    command -v cmd >/dev/null 2>&1 || return 1
+    case "$(getprop ro.build.type)" in
+        user)
+            CC_DENIED=1
+            log_msg "carrier config: cmd phone cc is root-only on non-user builds and this is ro.build.type=user, overrides unavailable"
+            return 1
+            ;;
+    esac
+    return 0
+}
+
+# A denial can also come back at runtime on a build whose type looks usable, so
+# treat the message as authoritative too.
+cc_denied() {
+    case "$1" in
+        *"Permission denied"*) CC_DENIED=1; return 0 ;;
+    esac
+    return 1
+}
+
+# Write one override. An empty value clears it: the CLI takes no value for null.
+# Prints nothing when accepted, so silence is the success signal.
+cc_set() {
+    cc_available || return 1
+    _key="$1"
+    _val="$2"
+    _ok=0
+    for _slot in 0 1 2; do
+        if [ -n "$_val" ]; then
+            _out=$(cmd phone cc set-value -s "$_slot" -p "$_key" "$_val" 2>&1)
+        else
+            _out=$(cmd phone cc set-value -s "$_slot" -p "$_key" 2>&1)
+        fi
+        if cc_denied "$_out"; then
+            log_msg "carrier config: cmd phone cc denied by the ROM, overrides unavailable"
+            return 1
+        fi
+        [ -z "$_out" ] && _ok=1
+    done
+    [ "$_ok" = "1" ]
+}
 
 bind_mmtel_via_carrier_config() {
     command -v cmd >/dev/null 2>&1 || return 1
     pkg_installed "$IMS_TARGET_PKG" || return 1
+    cc_available || return 1
     _ok=0
-    for _slot in 0 1 2; do
-        for _key in $IMS_CC_MMTEL_PKG $IMS_CC_PKG; do
-            cmd phone cc set-value -s "$_slot" -p "$_key" "$IMS_TARGET_PKG" >/dev/null 2>&1 && _ok=1
-        done
-    done
+    cc_set "$IMS_CC_MMTEL_PKG" "$IMS_TARGET_PKG" && _ok=1
+    cc_set "$IMS_CC_PKG" "$IMS_TARGET_PKG" && _ok=1
     [ "$_ok" = "1" ] || return 1
     _seen=$(cc_value "$IMS_CC_MMTEL_PKG")
     case "$_seen" in
@@ -272,23 +368,45 @@ bind_mmtel_via_carrier_config() {
     return 0
 }
 
-# Read a carrier-config string. `get-value` takes no -p (that is a set-value
+# Read a carrier-config value. `get-value` takes no -p (that is a set-value
 # flag), prints "key  TYPE  \"value\"", and fails with "No valid subscription"
-# on a slot with no SIM, so try each slot and use the first that answers.
+# on a slot with no SIM, so cc is tried on each slot. Where cc is unavailable the
+# value comes from `dumpsys carrier_config`: CarrierConfigLoader prints the
+# platform default bundle first and every phone's carrier-app, persistent
+# override and override bundles after it, so the last non-empty value seen for
+# the key is the one the framework is using.
 cc_value() {
-    command -v cmd >/dev/null 2>&1 || return 1
-    for _slot in 0 1 2; do
-        _out=$(cmd phone cc get-value -s "$_slot" "$1" 2>/dev/null | tr -d '\r')
-        case "$_out" in
-            *\"*\"*)
-                _val=${_out#*\"}
-                _val=${_val%%\"*}
-                printf '%s\n' "$_val"
-                return 0
-                ;;
-        esac
-    done
-    return 1
+    _key="$1"
+
+    if cc_available; then
+        for _slot in 0 1 2; do
+            _out=$(cmd phone cc get-value -s "$_slot" "$_key" 2>&1 | tr -d '\r')
+            cc_denied "$_out" && break
+            case "$_out" in
+                *\"*\"*)
+                    _val=${_out#*\"}
+                    _val=${_val%%\"*}
+                    if [ -n "$_val" ]; then
+                        printf '%s\n' "$_val"
+                        return 0
+                    fi
+                    ;;
+            esac
+        done
+    fi
+
+    command -v dumpsys >/dev/null 2>&1 || return 1
+    _val=$(dumpsys carrier_config 2>/dev/null | awk -v k="$_key" '
+        { line = $0; sub(/^[ \t]+/, "", line) }
+        index(line, k " = ") == 1 {
+            v = substr(line, length(k) + 4)
+            sub(/[ \t]+$/, "", v)
+            if (v != "" && v != "null") last = v
+        }
+        END { if (last != "") print last }
+    ')
+    [ -n "$_val" ] || return 1
+    printf '%s\n' "$_val"
 }
 
 # Is there a WLAN IMS data service that can build a tunnel without SRMI?

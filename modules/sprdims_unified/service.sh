@@ -74,6 +74,27 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$UNISOC" = "1" ]; then
     reconcile_overlays || log_msg "service: overlay tool unavailable"
+
+    # ImsResolver reads config_ims_mmtel_package once, when com.android.phone
+    # starts, and this stage runs long after that. So an overlay enabled here
+    # changes nothing for the running phone process: the MMTEL package it sees
+    # stays empty and the vendor IMS app is never bound - the module looks
+    # installed and does nothing until the *next* boot. Restart telephony once,
+    # and only on the boot that actually changed an overlay.
+    if [ "${OVERLAYS_CHANGED:-0}" = "1" ] && ! ims_service_bound; then
+        if restart_phone_process; then
+            log_msg "service: com.android.phone restarted so config_ims_mmtel_package is re-read"
+            # The restarted process needs a moment before it binds ImsService;
+            # give the log line below something truthful to report.
+            _w=0
+            while [ "$_w" -lt 10 ] && ! ims_service_bound; do
+                sleep 2
+                _w=$((_w + 1))
+            done
+        else
+            log_msg "service: could not restart com.android.phone, binding waits for a reboot"
+        fi
+    fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -149,12 +170,12 @@ if [ "$UNISOC" = "1" ]; then
             settings put global wfc_ims_enabled 1 2>/dev/null
             settings put global wfc_ims_mode 2 2>/dev/null
         fi
-        if command -v cmd >/dev/null 2>&1 && pkg_installed org.buffy.iwlanqns; then
-            for slot in 0 1 2; do
-                cmd phone cc set-value -s "$slot" -p "$QNS_KEY" \
-                    org.buffy.iwlanqns >/dev/null 2>&1
-            done
-            log_msg "service: vendor QNS is SRMI-gated, override -> org.buffy.iwlanqns"
+        if pkg_installed org.buffy.iwlanqns; then
+            if cc_set "$QNS_KEY" org.buffy.iwlanqns; then
+                log_msg "service: vendor QNS is SRMI-gated, override -> org.buffy.iwlanqns"
+            else
+                log_msg "service: QNS override not writable on this ROM, vendor QNS stays in use"
+            fi
         else
             log_msg "service: stub needed but org.buffy.iwlanqns is not installed, skipped"
         fi
@@ -166,17 +187,15 @@ if [ "$UNISOC" = "1" ]; then
         else
             log_msg "service: QNS stub not worthwhile - no SRMI and no WLAN data service that can tunnel"
         fi
-        if command -v cmd >/dev/null 2>&1; then
-            for slot in 0 1 2; do
-                cur=$(cmd phone cc get-value -s "$slot" "$QNS_KEY" 2>/dev/null)
-                case "$cur" in
-                    *org.buffy.iwlanqns*)
-                        cmd phone cc set-value -s "$slot" -p "$QNS_KEY" "" >/dev/null 2>&1
-                        log_msg "service: cleared stale QNS override on slot $slot"
-                        ;;
-                esac
-            done
-        fi
+        case "$(cc_value "$QNS_KEY")" in
+            *org.buffy.iwlanqns*)
+                if cc_set "$QNS_KEY" ""; then
+                    log_msg "service: cleared stale QNS override"
+                else
+                    log_msg "service: stale QNS override could not be cleared on this ROM"
+                fi
+                ;;
+        esac
     fi
 fi
 

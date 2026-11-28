@@ -131,7 +131,11 @@ left both slots at `gsm.sys.volte.state=0,0` until reverted.
 ### Things that do not work here
 
 * `cmd phone cc …` (carrier-config overrides, `CarrierConfigManager.overrideConfig`) →
-  `cc: Permission denied.` even as root; it would need an app holding `MODIFY_PHONE_STATE`.
+  `cc: Permission denied.` even as root. That is `TelephonyShellCommand`'s own gate — root
+  on a non-user build only (`TelephonyUtils.IS_USER`), and this GSI is
+  `ro.build.type=user` — not a missing `MODIFY_PHONE_STATE` grant. Overrides cannot be
+  written here at all; the module binds MmTel through the RRO instead and reads carrier
+  config back through `dumpsys carrier_config`.
 * `insmod ims_bridge.ko` → already loaded (`ims_bridge 110592 0 - Live`); the module is not
   the problem.
 * Starting `ims_bridged` by hand creates no socket. The process is a zombie
@@ -292,6 +296,10 @@ The carrier config key is honoured by this build (the ANM code path reads
 `KEY_CARRIER_QUALIFIED_NETWORKS_SERVICE_PACKAGE_OVERRIDE_STRING`), and the app is compiled against
 the full A13 framework jar in `tools/android-13/android-all-13.jar` (the SDK stub there has no
 hidden telephony APIs).
+
+Where `cc` is refused (the user-build gate above), the override cannot be written, so
+`service.sh` decides stub-worthiness from `dumpsys carrier_config` and logs that the vendor QNS
+stays in use — rather than claiming an override it never made.
 
 Verified working:
 
