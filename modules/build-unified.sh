@@ -67,8 +67,12 @@ fi
 # ImsRadioInterface's constructor, so it dies with NoClassDefFoundError before
 # onCreate and never registers. Append a no-op stub for it (see the script).
 sh "$HERE/add-ims-metrics-stub.sh" "$OUT/ims-patched.apk" "$OUT/ims-stubbed.apk" >/dev/null
+# The vendor app gates IWLAN voice on two accessors that are decided by internal
+# state a GSI never produces, so both are forced to true in the dex (in place, so
+# nothing moves). See patch-ims-vowifi.sh.
+sh "$HERE/patch-ims-vowifi.sh" "$OUT/ims-stubbed.apk" "$OUT/ims-vowifi.apk" >/dev/null
 mkdir -p "$SRC/system/system_ext/priv-app/ims"
-cp "$OUT/ims-stubbed.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
+cp "$OUT/ims-vowifi.apk" "$SRC/system/system_ext/priv-app/ims/ims.apk"
 
 # SRMI app for the legacy (Android 13) SRMI generation. It is signed with the
 # same platform key as the IMS APK, which is what lets it hold the signature

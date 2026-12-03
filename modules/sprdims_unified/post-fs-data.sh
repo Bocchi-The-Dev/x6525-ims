@@ -40,6 +40,20 @@ if is_unisoc; then
     set_prop persist.dbg.volte_avail_ovr 1
     set_prop persist.dbg.vt_avail_ovr 1
     log_msg "post-fs-data: volte/vt availability overrides set"
+
+    # Wi-Fi Calling groundwork. The WFC availability override and the vendor's
+    # "engineer mode whitelist" switch are what make the stack consider VoWiFi at
+    # all; both are booleans, and the whitelist one reads "true"/"false" rather
+    # than the PLMN list its name suggests.
+    set_prop persist.dbg.wfc_avail_ovr 1
+    set_prop persist.sys.vowifi.whitelist true
+    log_msg "post-fs-data: wfc availability override set"
+
+    # Carrier config is not writable through `cc` on this build, so the cached
+    # default-app bundle is rewritten before com.android.phone starts. This is
+    # what binds com.spreadtrum.ims as MmTel on Android 16 GSIs.
+    carrier_config_overrides || log_msg "post-fs-data: no carrier-config cache yet, overrides apply next boot"
+    wfc_subscription_defaults || log_msg "post-fs-data: SIM-info WFC defaults not applied"
 else
     log_msg "post-fs-data: non-Unisoc platform ($(getprop ro.board.platform)) - IMS actions deferred/skipped"
 fi

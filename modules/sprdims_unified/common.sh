@@ -295,11 +295,13 @@ srmi_present() {
 #
 # That is root on a non-user build only. A production GSI - ro.build.type=user,
 # as on the X6525 - answers "cc: Permission denied." (exit 255) to every UID,
-# root included, so no override can be written there. There is no other write
-# path: on those ROMs the RRO is the binding. Reads do have a fallback, because
-# CarrierConfigLoader prints the effective bundles through dumpsys, which is not
-# gated - and wlan_tunnel_possible() has to read one of them to decide whether
-# the IWLAN stub is worth installing.
+# root included, so the CLI cannot write an override there. The values are
+# written through the cached default-app bundle instead (see
+# carrier_config_overrides() below), which needs no permission at all at
+# post-fs-data. Reads have a second fallback as well, because CarrierConfigLoader
+# prints the effective bundles through dumpsys, which is not gated - and
+# wlan_tunnel_possible() has to read one of them to decide whether the IWLAN
+# stub is worth installing.
 IMS_CC_MMTEL_PKG=config_ims_mmtel_package_override_string
 IMS_CC_PKG=config_ims_package_override_string
 IMS_TARGET_PKG=com.spreadtrum.ims
@@ -407,6 +409,89 @@ cc_value() {
     ')
     [ -n "$_val" ] || return 1
     printf '%s\n' "$_val"
+}
+
+# ---------------------------------------------------------------------------
+# Carrier-config overrides written through the cached default bundle
+# ---------------------------------------------------------------------------
+# `cc` refuses to write on a user build, but the default app's bundle is cached
+# on disk as plain XML and com.android.phone re-reads that cache every time it
+# starts. So the keys are written there instead, at post-fs-data, before the
+# phone process that reads them exists. Two jobs are done with it:
+#
+#   - MmTel binding. Android 16 reads config_ims_mmtel_package_override_string
+#     from carrier config; the old config_ims_mmtel_package resource (which the
+#     RRO below still sets) is no longer consulted, so without this key the
+#     resolver binds nothing and calls never reach IMS.
+#   - Wi-Fi Calling groundwork: WFC reported available, wifi-preferred, and both
+#     IWLAN services pointed at the vendor app and this module's QNS stub.
+CC_CACHE_DIR=${CC_CACHE_DIR:-/data/user_de/0/com.android.phone/files}
+TELEPHONY_DB=${TELEPHONY_DB:-/data/user_de/0/com.android.providers.telephony/databases/telephony.db}
+WFC_DATA_DIR=${WFC_DATA_DIR:-/data/adb/sprdims_unified}
+CC_OVERRIDE_KEYS="config_ims_mmtel_package_override_string carrier_wfc_ims_available_bool carrier_wfc_supports_wifi_only_bool carrier_default_wfc_ims_enabled_bool carrier_wfc_ims_roaming_available_bool carrier_promote_wfc_on_call_fail_bool carrier_default_wfc_ims_mode_int carrier_default_wfc_ims_roaming_mode_int carrier_data_service_wlan_package_override_string carrier_qualified_networks_service_package_override_string"
+CC_OVERRIDE_BLOCK='<string name="config_ims_mmtel_package_override_string">com.spreadtrum.ims</string>
+<boolean name="carrier_wfc_ims_available_bool" value="true" />
+<boolean name="carrier_default_wfc_ims_enabled_bool" value="true" />
+<boolean name="carrier_wfc_supports_wifi_only_bool" value="false" />
+<boolean name="carrier_wfc_ims_roaming_available_bool" value="true" />
+<boolean name="carrier_promote_wfc_on_call_fail_bool" value="true" />
+<int name="carrier_default_wfc_ims_mode_int" value="2" />
+<int name="carrier_default_wfc_ims_roaming_mode_int" value="2" />
+<string name="carrier_data_service_wlan_package_override_string">com.spreadtrum.ims</string>
+<string name="carrier_qualified_networks_service_package_override_string">org.buffy.iwlanqns</string>'
+
+# Rewrite one cached bundle: drop any previous copy of our keys so values are
+# replaced rather than duplicated, then splice the block in before </bundle>.
+# The result is written through the original inode, which keeps the radio:radio
+# ownership and the radio_data_file label com.android.phone expects.
+cc_override_apply_file() {
+    _f="$1"
+    _blk=$WFC_DATA_DIR/wfc_block
+    mkdir -p "$WFC_DATA_DIR" 2>/dev/null
+    printf '%s\n' "$CC_OVERRIDE_BLOCK" > "$_blk" 2>/dev/null || return 1
+    awk -v bf="$_blk" -v keys="$CC_OVERRIDE_KEYS" '
+        BEGIN { n = split(keys, k, " ") }
+        {
+            for (i = 1; i <= n; i++)
+                if (index($0, "name=\"" k[i] "\"") > 0) next
+            if (index($0, "</bundle>") > 0 && !done) {
+                while ((getline line < bf) > 0) print line
+                done = 1
+            }
+            print
+        }' "$_f" > "$_f.wfc.new" 2>/dev/null || { rm -f "$_f.wfc.new"; return 1; }
+    cat "$_f.wfc.new" > "$_f" || { rm -f "$_f.wfc.new"; return 1; }
+    rm -f "$_f.wfc.new"
+    return 0
+}
+
+# One cached bundle per subscription (keyed by ICCID hash and carrier id), so
+# every file is rewritten. Returns non-zero when no cache exists yet, which is
+# normal on the first boot after install and fixes itself on the next one.
+carrier_config_overrides() {
+    [ -d "$CC_CACHE_DIR" ] || return 1
+    _n=0
+    for _f in "$CC_CACHE_DIR"/carrierconfig-com.android.carrierconfig-*.xml; do
+        [ -f "$_f" ] || continue
+        cc_override_apply_file "$_f" && _n=$((_n + 1))
+    done
+    [ "$_n" -gt 0 ] || return 1
+    log_msg "cc: overrides written for $_n subscription bundle(s)"
+    return 0
+}
+
+# Android 15+ keeps the WFC user switch per subscription in the SIM-info DB (the
+# Settings.Global keys are only a fallback), and -1 means "never set". Written
+# here rather than from service.sh because the provider caches rows once it is
+# running. Existing choices are never overwritten.
+wfc_subscription_defaults() {
+    command -v sqlite3 >/dev/null 2>&1 || return 1
+    [ -f "$TELEPHONY_DB" ] || return 1
+    sqlite3 "$TELEPHONY_DB" \
+        "update siminfo set wfc_ims_enabled=1, wfc_ims_mode=2, wfc_ims_roaming_enabled=1, wfc_ims_roaming_mode=2 where wfc_ims_enabled=-1;" \
+        >/dev/null 2>&1 || return 1
+    log_msg "wfc: SIM-info WFC defaults applied where unset"
+    return 0
 }
 
 # Is there a WLAN IMS data service that can build a tunnel without SRMI?

@@ -7,7 +7,7 @@ AJ=${ANDROID_JAR:-$ROOT/tools/android-13/android.jar}
 OUT=$HERE/out
 KS=$HERE/keys/overlay.jks
 KSPASS=overlay
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$(dirname "$KS")"
 
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias overlay -keyalg RSA -keysize 2048 \

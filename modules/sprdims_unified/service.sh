@@ -166,13 +166,21 @@ fi
 # any override this module previously installed is removed again.
 if [ "$UNISOC" = "1" ]; then
     if qns_stub_needed; then
+        # Only fill in the user switches when they were never set, so a choice
+        # made in Settings survives every boot.
         if command -v settings >/dev/null 2>&1; then
-            settings put global wfc_ims_enabled 1 2>/dev/null
-            settings put global wfc_ims_mode 2 2>/dev/null
+            case "$(settings get global wfc_ims_enabled 2>/dev/null)" in
+                null|"") settings put global wfc_ims_enabled 1 2>/dev/null ;;
+            esac
+            case "$(settings get global wfc_ims_mode 2>/dev/null)" in
+                null|"") settings put global wfc_ims_mode 2 2>/dev/null ;;
+            esac
         fi
         if pkg_installed org.buffy.iwlanqns; then
             if cc_set "$QNS_KEY" org.buffy.iwlanqns; then
                 log_msg "service: vendor QNS is SRMI-gated, override -> org.buffy.iwlanqns"
+            elif [ "$CC_DENIED" = "1" ]; then
+                log_msg "service: QNS override comes from the carrier-config cache (cmd phone cc unavailable)"
             else
                 log_msg "service: QNS override not writable on this ROM, vendor QNS stays in use"
             fi

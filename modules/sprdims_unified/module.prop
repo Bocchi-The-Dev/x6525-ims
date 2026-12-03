@@ -1,6 +1,6 @@
 id=sprdims_unified
 name=Unisoc IMS + VoLTE for GSIs
-version=v3.4
-versionCode=8
+version=v3.6
+versionCode=10
 author=Nova
-description=Keeps 4G calling (VoLTE) working after flashing a custom ROM (GSI) on Unisoc phones such as the Infinix Smart 8. It installs the phone's own IMS app along with the permissions, background service and overlays that make Android use it, so calls stay on 4G instead of dropping to 2G or failing. This build uses the Android 15 IMS app, which is the one that reliably registers on current GSIs, and keeps it awake in the background. It checks the device first and quietly does nothing on phones it was not made for, so it is safe to flash on anything. Note: Wi-Fi calling is not included - this phone's firmware does not ship the parts it needs.
+description=Keeps 4G calling (VoLTE) working after flashing a custom ROM (GSI) on Unisoc phones such as the Infinix Smart 8. It installs the phone's own IMS app along with the permissions, background service and overlays that make Android use it, so calls stay on 4G instead of dropping to 2G or failing. This build uses the Android 15 IMS app, which is the one that reliably registers on current GSIs, and keeps it awake in the background. It checks the device first and quietly does nothing on phones it was not made for, so it is safe to flash on anything. Note: Wi-Fi calling is set up (carrier config, both IWLAN services and the vendor app's VoWiFi gate) but does not register on this firmware yet, so calls stay on 4G.

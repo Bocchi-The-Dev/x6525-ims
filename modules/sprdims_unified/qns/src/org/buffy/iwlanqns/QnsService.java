@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.telephony.AccessNetworkConstants;
 import android.telephony.data.ApnSetting;
@@ -27,6 +28,8 @@ import java.util.List;
 public class QnsService extends QualifiedNetworksService {
     private static final String TAG = "BuffyQns";
     private static final long POLL_INTERVAL_MS = 5000;
+    private static final long REQUEST_RETRY_MS = 60_000;
+    private long mNextRequestAt;
 
     private Handler mHandler;
     private Provider mProvider;
@@ -51,10 +54,19 @@ public class QnsService extends QualifiedNetworksService {
      * setupDataCall() on the vendor IwlanDataService and bring up the ePDG tunnel.
      */
     private void syncImsRequest(boolean wanted) {
-        if (wanted == mImsRequested) return;
+        if (!wanted) {
+            if (!mImsRequested) return;
+        } else {
+            if (mImsRequested) return;
+            if (SystemClock.elapsedRealtime() < mNextRequestAt) return;
+        }
         if (wanted) {
+            // A WLAN IMS request is what makes the framework ask IwlanDataService for a network:
+            // the vendor IMS app builds its own PDN and never creates a cellular IMS network for
+            // the data stack to hand over, so requesting IMS on WIFI is the only way the ePDG
+            // tunnel path gets exercised at all.
             NetworkRequest request = new NetworkRequest.Builder()
-                    .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_IMS)
                     .build();
             mImsCallback = new ConnectivityManager.NetworkCallback() {
@@ -72,8 +84,14 @@ public class QnsService extends QualifiedNetworksService {
 
                 @Override
                 public void onUnavailable() {
-                    Log.i(TAG, "IMS network unavailable");
+                    Log.i(TAG, "IMS network unavailable, retrying in " + (REQUEST_RETRY_MS / 1000) + "s");
                     mImsNetworkUp = false;
+                    // requestNetwork(timeout) unregisters the callback itself; drop our handle so
+                    // the next attempt does not try to unregister it twice, and back off so a
+                    // device without a cellular IMS network does not spin.
+                    mImsCallback = null;
+                    mImsRequested = false;
+                    mNextRequestAt = SystemClock.elapsedRealtime() + REQUEST_RETRY_MS;
                 }
             };
             try {
@@ -82,6 +100,8 @@ public class QnsService extends QualifiedNetworksService {
                 Log.i(TAG, "requested IMS network");
             } catch (RuntimeException e) {
                 Log.e(TAG, "requestNetwork failed", e);
+                mImsCallback = null;
+                mNextRequestAt = SystemClock.elapsedRealtime() + REQUEST_RETRY_MS;
             }
         } else {
             if (mImsCallback != null) {
@@ -127,13 +147,13 @@ public class QnsService extends QualifiedNetworksService {
                 Log.i(TAG, "evaluate: " + state);
                 mLastState = state;
             }
-            // Order matters. The IMS PDN has to exist on cellular first: DataNetworkController
-            // refuses to create a network on the WLAN transport while the WLAN registration state
-            // is out of service, and that state can only become in-service after the ePDG tunnel
-            // exists. So advertise IWLAN only once the cellular IMS network is up, which makes the
-            // framework hand that network over to WLAN instead of trying to create it there.
+            // Advertise IWLAN as soon as Wi-Fi and the WFC toggle agree. Waiting for a cellular
+            // IMS network first does not work on this device: the vendor IMS app owns its own PDN
+            // outside the data stack, so no NET_CAPABILITY_IMS cellular network is ever created,
+            // and gating on it meant IWLAN was never advertised at all. EUTRAN stays second so
+            // the framework still has a fallback if the tunnel cannot be built.
             List<Integer> networks = new ArrayList<>();
-            if (wifi && wfc && imsUp) {
+            if (wifi && wfc) {
                 networks.add(AccessNetworkConstants.AccessNetworkType.IWLAN);
                 networks.add(AccessNetworkConstants.AccessNetworkType.EUTRAN);
             }
